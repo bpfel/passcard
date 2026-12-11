@@ -96,6 +96,7 @@ func (s *Server) ownerRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /owner/icon-512.png", page(s.ownerIcon(512)))
 
 	s.shareRoutes(mux, authed)
+	s.inboxRoutes(mux, authed)
 }
 
 func ownerHeaders(next http.Handler) http.Handler {

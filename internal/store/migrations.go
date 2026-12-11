@@ -50,4 +50,39 @@ var migrations = []string{
 		detail TEXT NOT NULL DEFAULT ''
 	);
 	CREATE INDEX events_pass ON events(pass_id, at);`,
+	// 3: Access Requests, Messages, push subscriptions
+	`CREATE TABLE requests (
+		id INTEGER PRIMARY KEY,
+		lang TEXT NOT NULL,
+		name TEXT NOT NULL,
+		company TEXT NOT NULL DEFAULT '',
+		email TEXT NOT NULL,
+		reason TEXT NOT NULL,
+		message TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL,
+		verify_hash BLOB,
+		verify_expires INTEGER,
+		created_at INTEGER NOT NULL,
+		verified_at INTEGER,
+		decided_at INTEGER,
+		reminded_at INTEGER,
+		pass_id INTEGER REFERENCES passes(id) ON DELETE SET NULL
+	);
+	CREATE INDEX requests_status ON requests(status, created_at);
+	CREATE TABLE messages (
+		id INTEGER PRIMARY KEY,
+		lang TEXT NOT NULL,
+		name TEXT NOT NULL,
+		email TEXT NOT NULL,
+		body TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		read_at INTEGER
+	);
+	CREATE TABLE push_subscriptions (
+		endpoint TEXT PRIMARY KEY,
+		p256dh TEXT NOT NULL,
+		auth TEXT NOT NULL,
+		user_agent TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL
+	);`,
 }

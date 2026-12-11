@@ -1,0 +1,16 @@
+{{define "main"}}{{with .Body}}
+<p><span class="status {{.Status}}">{{.Status}}</span> · {{.ReasonLabel}} · {{.When}} · {{.Lang}}</p>
+<dl class="facts">
+  <dt>Name</dt><dd>{{.Name}}</dd>
+  {{if .Company}}<dt>Company</dt><dd>{{.Company}}</dd>{{end}}
+  <dt>Email</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a> <span class="small">(confirmed)</span></dd>
+  {{if .Message}}<dt>Message</dt><dd class="pre">{{.Message}}</dd>{{end}}
+</dl>
+{{if eq .Status "pending"}}
+<form method="post" action="/owner/inbox/requests/{{.ID}}/approve" class="inline"><button class="primary">Approve and email a Pass</button></form>
+<form method="post" action="/owner/inbox/requests/{{.ID}}/decline" class="inline"><button>Decline</button></form>
+<p class="small">Declining sends nothing. The request is deleted after 90 days.</p>
+{{else if .PassID}}
+<p><a href="/owner/passes/{{.PassID}}">Open the Pass →</a></p>
+{{end}}
+{{end}}{{end}}

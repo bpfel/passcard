@@ -177,3 +177,27 @@ form.inline { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; m
 form.inline input { flex: 1 1 10rem; width: auto; }
 .pool-pass { margin-bottom: 2rem; }
 .revoke { margin-top: 2rem; }
+
+/* Forms for visitors */
+.cta { margin: 1.5rem 0; }
+.cta .small { display: inline-block; margin-top: .5rem; color: var(--muted); }
+a.button { display: inline-block; padding: .6rem 1.1rem; border-radius: .5rem; text-decoration: none; }
+a.button.primary { background: var(--accent); color: #fff; }
+fieldset { border: 0; padding: 0; margin: 0; }
+legend { font-weight: 600; margin-bottom: .4rem; }
+label.choice { display: block; font-weight: normal; padding: .2rem 0; }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.pow-status { color: var(--muted); min-height: 1.2em; }
+footer nav a + a { margin-left: .6rem; }
+/* Owner inbox */
+.badge { background: var(--accent); color: #fff; border-radius: 1rem; padding: 0 .45rem; font-size: .8rem; vertical-align: middle; }
+.message { border-top: 1px solid var(--line); padding: .6rem 0; }
+.message.unread { border-left: 3px solid var(--accent); padding-left: .6rem; }
+.pre { white-space: pre-wrap; }
+dl.facts dt { font-weight: 600; margin-top: .5rem; }
+dl.facts dd { margin: 0; }
+.status.pending { color: var(--accent); }
+.status.declined { color: var(--muted); }
+label.choice { display: flex; align-items: center; gap: .55rem; }
+label.choice input { width: auto; margin: 0; }
+form.pow-form { margin-top: 1rem; }
