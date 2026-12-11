@@ -1,0 +1,12 @@
+{{define "main"}}
+{{if .Body.Enrolled}}
+<p>Recovery code accepted. Every device has been signed out. Create a new passkey for this device.</p>
+<button type="button" class="primary" data-passkey="register">Create passkey</button>
+{{else}}
+<p>Enter one of your printed recovery codes. Each code works once.</p>
+<form method="post" action="/owner/recover" class="stack">
+  <label>Recovery code <input name="code" autocomplete="one-time-code" required autocapitalize="none" spellcheck="false"></label>
+  <button class="primary">Continue</button>
+</form>
+{{end}}
+{{end}}

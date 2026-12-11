@@ -2,8 +2,12 @@
 //
 // Configuration (environment):
 //
-//	PASSCARD_CONTENT  content directory (default /content)
-//	PASSCARD_LISTEN   listen address (default :8080)
+//	PASSCARD_BASE_URL   public origin, e.g. https://card.example.org (required in production)
+//	PASSCARD_CONTENT    content directory (default /content)
+//	PASSCARD_DATA       data directory for the database (default /data)
+//	PASSCARD_LISTEN     listen address (default :8080)
+//
+// See README.md for mail, push and GeoIP settings.
 //
 // "passcard healthcheck" asks the running server for /healthz and exits 0 or 1,
 // so the container image needs no shell tools.
@@ -17,10 +21,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
+	"github.com/bpfel/passcard/internal/config"
 	"github.com/bpfel/passcard/internal/content"
+	"github.com/bpfel/passcard/internal/store"
 	"github.com/bpfel/passcard/internal/web"
 )
 
@@ -36,14 +43,25 @@ func main() {
 }
 
 func run(log *slog.Logger) error {
-	dir := env("PASSCARD_CONTENT", "/content")
-	addr := env("PASSCARD_LISTEN", ":8080")
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return err
+	}
+	dir, addr := cfg.ContentDir, cfg.Listen
 
 	profile, err := content.Load(dir)
 	if err != nil {
 		return err
 	}
-	site, err := web.New(profile, log)
+	db, err := store.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := writeSetupCode(context.Background(), db, cfg.DataDir, log); err != nil {
+		return err
+	}
+	site, err := web.New(web.Deps{Profile: profile, Config: cfg, Store: db, Log: log})
 	if err != nil {
 		return err
 	}
@@ -62,7 +80,7 @@ func run(log *slog.Logger) error {
 	defer stop()
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("listening", "addr", addr, "content", dir, "languages", profile.Languages)
+		log.Info("listening", "addr", addr, "content", dir, "base_url", cfg.Origin(), "languages", profile.Languages)
 		errc <- srv.ListenAndServe()
 	}()
 
@@ -78,6 +96,24 @@ func run(log *slog.Logger) error {
 	}
 	log.Info("stopped")
 	return nil
+}
+
+// writeSetupCode puts the one-time setup code where only the server's
+// operator can read it, until the first passkey is registered.
+func writeSetupCode(ctx context.Context, db *store.Store, dataDir string, log *slog.Logger) error {
+	path := filepath.Join(dataDir, "setup-code.txt")
+	code, err := db.SetupCode(ctx)
+	if err != nil {
+		return err
+	}
+	if code == "" {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	log.Info("no Owner passkey yet: open /owner/ and enter the setup code", "file", path)
+	return os.WriteFile(path, []byte(code+"\n"), 0o600)
 }
 
 func healthcheck(addr string) int {
