@@ -75,7 +75,7 @@ type notifier interface {
 
 // public and owner page templates, each parsed with its layout.
 var (
-	publicPages = []string{"card", "cv", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy"}
+	publicPages = []string{"card", "cv", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy", "game"}
 	fullPages   = map[string]string{"card_full": "card", "cv_full": "cv"}
 	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool", "owner_inbox", "owner_request", "owner_stats"}
 )
@@ -227,6 +227,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /pass/forget", s.forgetDevice)
 	mux.HandleFunc("GET /cv.pdf", s.cvPDF)
 	s.requestRoutes(mux)
+	s.gameRoutes(mux)
 	s.ownerRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, s.profile.Languages[0])
@@ -267,6 +268,7 @@ type pageData struct {
 	HasAvatar bool
 	Page      string
 	Holder    string // label of the Pass in use, on Full pages
+	Game      string // title of the game, if there is one
 	LangLinks []langLink
 	Body      any
 }
@@ -290,6 +292,9 @@ func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, 
 		HasAvatar: len(s.profile.AvatarSVG) > 0,
 		Page:      strings.TrimSuffix(page, "_full"),
 		Body:      body,
+	}
+	if s.profile.Game != nil {
+		data.Game = s.profile.Game.Title.In(lang)
 	}
 	if len(s.profile.Languages) > 1 {
 		for _, l := range s.profile.Languages {

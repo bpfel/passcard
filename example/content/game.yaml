@@ -1,0 +1,72 @@
+# A tiny example game. See docs/content-format.md, "Game".
+title:
+  en: Be Jane for a minute
+  de: Eine Minute Jane sein
+intro:
+  en: Two decisions, one hidden thing.
+  de: Zwei Entscheidungen, ein verstecktes Ding.
+start: desk
+items:
+  - id: mug
+    name: { en: Coffee mug, de: Kaffeetasse }
+    art: mug
+scenes:
+  - id: desk
+    art: desk
+    title: { en: Monday, de: Montag }
+    text:
+      en: The sensor drifts again. Do you write a filter or blame the hardware?
+      de: Der Sensor driftet wieder. Schreibst du einen Filter oder gibst du der Hardware die Schuld?
+    find:
+      item: mug
+      text: { en: Something warm sits behind the monitor., de: Hinter dem Bildschirm steht etwas Warmes. }
+      found: { en: A coffee mug. Still warm., de: Eine Kaffeetasse. Noch warm. }
+    choices:
+      - text: { en: Write the filter, de: Den Filter schreiben }
+        to: filter
+      - text: { en: Blame the hardware, de: Der Hardware die Schuld geben }
+        to: blame
+  - id: filter
+    art: desk
+    text:
+      en: The signal is calm. So are you.
+      de: Das Signal ist ruhig. Du auch.
+    ending:
+      kind: "true"
+      title: { en: Calm machines, de: Ruhige Maschinen }
+  - id: blame
+    text:
+      en: In this universe, every meeting is about whose fault it is. Forever.
+      de: In diesem Universum geht es in jeder Sitzung darum, wer schuld ist. Für immer.
+    ending:
+      kind: dystopia
+      title: { en: The blame loop, de: Die Schuldschleife }
+art:
+  mug: |
+    palette:
+    W #f4f1ea
+    B #6b4a2e
+    grid:
+    ........
+    .WWWWW..
+    .WBBBWWW
+    .WBBBW.W
+    .WBBBWWW
+    .WWWWW..
+    ..WWW...
+    ........
+  desk: |
+    palette:
+    s #dfe8ef
+    m #2b2b2b
+    g #5fb37a
+    d #8a6a4a
+    grid:
+    ssssssssssssssss
+    ssssmmmmmmmmssss
+    ssssmggggggmssss
+    ssssmgsgsgsmssss
+    ssssmmmmmmmmssss
+    ssssssmmmmssssss
+    dddddddddddddddd
+    d..............d

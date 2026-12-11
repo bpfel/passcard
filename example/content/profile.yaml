@@ -3,6 +3,7 @@
 languages: [en, de]          # first one is the default
 cv_pdf: cv.pdf               # optional, offered to Pass holders only
 cv_pdf_name: Jane-Doe-CV.pdf
+game: game.yaml               # optional, see docs/content-format.md
 
 owner:
   name: Jane Doe

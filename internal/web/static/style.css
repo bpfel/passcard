@@ -213,3 +213,26 @@ table.bars td.bar { width: 40%; }
 table.bars svg { width: 100%; height: .5rem; display: block; }
 table.bars rect { fill: var(--accent); }
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Game */
+.play a { font-weight: 600; }
+.game img.scene { width: 100%; height: auto; image-rendering: pixelated; border-radius: .4rem; display: block; margin-bottom: 1rem; background: var(--line); }
+.game-text { font-size: 1.08rem; }
+.choices { list-style: none; padding: 0; margin: 1.2rem 0; }
+.choices li + li { margin-top: .5rem; }
+.choices a { display: block; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: .5rem; text-decoration: none; color: inherit; }
+.choices a:hover, .choices a:focus { border-color: var(--accent); }
+.find { font-size: .85rem; margin: .4rem 0; }
+.find a { color: var(--muted); text-decoration: none; }
+.find a:hover, .find a:focus { color: var(--accent); text-decoration: underline; }
+.found { color: var(--accent); font-weight: 600; }
+.ending-kind { font: 600 .75rem ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 0; }
+.ending-kind.dystopia { color: #6b4fbb; }
+.ending-kind.true { color: var(--accent); }
+.ending-kind.fine { color: #2f7d4f; }
+.endings .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; border: 1px solid var(--muted); margin-left: .2rem; vertical-align: middle; }
+.endings .dot.seen.true { background: var(--accent); border-color: var(--accent); }
+.endings .dot.seen.fine { background: #2f7d4f; border-color: #2f7d4f; }
+.endings .dot.seen.dystopia { background: #6b4fbb; border-color: #6b4fbb; }
+.inventory { display: flex; align-items: center; gap: .4rem; margin-top: 1.5rem; padding-top: .6rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.inventory img { image-rendering: pixelated; }
+.inventory .slot { width: 32px; height: 32px; border: 1px dashed var(--line); border-radius: .3rem; display: inline-block; }

@@ -310,6 +310,13 @@ func describeEvent(e store.Event) string {
 		return "Viewed the card"
 	case "download":
 		return "Downloaded the CV PDF"
+	case "game":
+		if id, ok := strings.CutPrefix(e.Detail, "ending:"); ok {
+			return "Game: reached the ending “" + id + "”"
+		}
+		if id, ok := strings.CutPrefix(e.Detail, "item:"); ok {
+			return "Game: found the " + id
+		}
 	}
 	if e.Detail != "" {
 		return e.Kind + ": " + e.Detail

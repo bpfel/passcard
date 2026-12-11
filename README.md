@@ -13,7 +13,7 @@ A self-hosted digital business card with tiered access.
 - **Retention**: unconfirmed requests go after a day, declined or ignored ones after 90 days, Messages after 12 months.
 - **Stats** in the Owner app: daily page views (Public and Full), pages, languages, referring sites, the Access Request funnel, and a feed of Pass activity. Counters are cookieless daily totals with no IP or visitor id. Bots and link previews are counted apart, and they never use up a Pass.
 - **Pass logs** record time, device and, optionally, a rough place from a local GeoIP database. They are deleted 90 days after the Pass is revoked or expires. You get a push when an *application* Pass is looked at again after 12 quiet hours.
-- *Coming:* a small game.
+- **A game**: an optional branching story in pixel-art scenes, with hidden items and several endings, at `/{lang}/play`. It needs no JavaScript or cookies: progress lives in the link. For Pass holders, endings and finds are logged. See [docs/content-format.md](docs/content-format.md#game).
 
 Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript; the Owner app runs only its own.
 
