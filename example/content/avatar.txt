@@ -1,0 +1,51 @@
+# Jane Doe (example), 32x32. Rendered with passcard/tools/pixel2svg.py
+palette:
+o #e9e4dc
+H #c9a24a
+h #e0bd68
+d #9c7a30
+S #f2c7a8
+s #dfae90
+n #d9a586
+c #eaa293
+b #f2c7a8
+B #8a6a2a
+E #262626
+M #b0625a
+G #2f4f8f
+g #213a6b
+L #4a6fb5
+w #e8e8e8
+grid:
+oooooooooooooooooooooooooooooooo
+oooooooooooooooooooooooooooooooo
+ooooooooooooHHHHHHHHoooooooooooo
+ooooooooooHHhhHHHHHHHHoooooooooo
+oooooooooHhHHHhhhHHHHHHooooooooo
+ooooooooHdHhhHHHHhhHHHdHoooooooo
+ooooooooHdHHHhhHhHHhhHdHoooooooo
+oooooooodHdHHHHHHHHHHdHdoooooooo
+ooooooooHHHSSSSSSSSSSHHHoooooooo
+oooooodHHHSSSSSSSSSSSSHHHdoooooo
+oooooodHHHSBBBSSSSBBBSHHHdoooooo
+oooooodHHdSSsSSSSSSsSSdHHdoooooo
+oooooodHHSSSEESSSSEESSsHHdoooooo
+oooooodHHSSSSSSsSSSSSSsHHdoooooo
+oooooodHHSScSSSssSSScSsHHdoooooo
+oooooodHHoccSSSSSSSSccoHHdoooooo
+oooooodHHoSSSMbbbbMSSsoHHdoooooo
+oooooodHHoosSbMMMMbSsooHHdoooooo
+oooooodHHooSbbbbbbbbSooHHdoooooo
+oooooodHHooobbbbbbbboooHHdoooooo
+oooooodHHoooobbbbbbooooHHdoooooo
+oooooodHHoooonnnnnnooooHHdoooooo
+oooooooooooLLSSSSSSLLooooooooooo
+oooooooogGLLLSSSSSSLLLGgoooooooo
+ooooogGGGGGLLLSSSSLLLGGGGGgooooo
+ooogGGGGGGGGGLLSSLLGGGGGGGGGgooo
+oogGGGGGGGGGGGGGgGGGGGGGGGGGGgoo
+ogGGGGGGGGGGGGGwGGGGGGGGGGGGGGgo
+ogGGGGGGGGGGGGGGGGGGGGGGGGGGGGgo
+gGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGg
+gGGGGGGGGGGGGGGwGGGGGGGGGGGGGGGg
+gGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGg

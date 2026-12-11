@@ -1,0 +1,59 @@
+# Example content for passcard. Copy this directory, replace everything, and
+# point PASSCARD_CONTENT at it. See docs/content-format.md.
+languages: [en, de]          # first one is the default
+
+owner:
+  name: Jane Doe
+  nickname: Jane
+  headline:
+    en: Lead Systems Engineer at Example Corp
+    de: Leitende Systemingenieurin bei Example Corp
+  location:
+    en: Bern, Switzerland
+    de: Bern, Schweiz
+  bio:
+    en: Engineer who builds calm machines out of noisy signals. Happiest where software, hardware and people meet.
+    de: Ingenieurin, die aus verrauschten Signalen ruhige Maschinen baut. Am liebsten dort, wo Software, Hardware und Menschen zusammenkommen.
+  avatar: avatar.svg         # an SVG file in this directory
+
+links:
+  - label: GitHub
+    url: https://github.com/example
+  - label: LinkedIn
+    url: https://www.linkedin.com/in/example
+
+spoken_languages:
+  - name: { en: German, de: Deutsch }
+    level: { en: native, de: Muttersprache }
+  - name: { en: English, de: Englisch }
+    level: { en: fluent, de: fliessend }
+
+cv:
+  - title: { en: Experience, de: Berufserfahrung }
+    entries:
+      - title: { en: Lead Systems Engineer, de: Leitende Systemingenieurin }
+        org: Example Corp
+        place: Bern
+        from: 2023-04
+        highlight: true
+        summary:
+          en: Leads a team of five building control software for industrial pumps.
+          de: Leitet ein Team von fünf Personen, das Steuerungssoftware für Industriepumpen baut.
+        details:             # Full only: never shown in Public
+          - en: "FULL-ONLY-DETAIL: introduced model-based design across the team"
+            de: "FULL-ONLY-DETAIL: modellbasierte Entwicklung im Team eingeführt"
+      - title: { en: Systems Engineer, de: Systemingenieurin }
+        org: Example Corp
+        place: Bern
+        from: 2019-09
+        to: 2023-03
+        summary:
+          en: Modelled and tuned pump controllers from lab measurements.
+          de: Pumpenregler aus Labormessungen modelliert und abgestimmt.
+  - title: { en: Education, de: Ausbildung }
+    entries:
+      - title: MSc Mechanical Engineering
+        org: Example University
+        from: 2017
+        to: 2019
+        highlight: true

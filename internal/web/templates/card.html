@@ -1,0 +1,33 @@
+{{define "description"}}{{.Body.Name}} · {{.Body.Headline}}{{end}}
+{{define "main"}}{{with .Body}}
+<header class="card">
+  {{if .HasAvatar}}<img class="avatar" src="/avatar.svg" width="128" height="128" alt="{{$.T.avatar_alt}} {{.Name}}">{{end}}
+  <h1>{{.Name}}</h1>
+  <p class="headline">{{.Headline}}</p>
+  {{if .Location}}<p class="location">{{.Location}}</p>{{end}}
+</header>
+{{if .Bio}}<p class="bio">{{.Bio}}</p>{{end}}
+{{if .Highlights}}
+<section aria-labelledby="h-stations">
+  <h2 id="h-stations">{{$.T.highlights}}</h2>
+  <ol class="stations">
+  {{range .Highlights}}
+    <li><span class="what">{{.Title}}</span><span class="meta"><span class="org">{{.Org}}</span><span class="when">{{.Period}}</span></span></li>
+  {{end}}
+  </ol>
+  <p class="more"><a href="/{{$.Lang}}/cv">{{$.T.full_cv}} →</a></p>
+</section>
+{{end}}
+{{if .Spoken}}
+<section aria-labelledby="h-langs">
+  <h2 id="h-langs">{{$.T.languages}}</h2>
+  <p class="spoken">{{range $i, $s := .Spoken}}{{if $i}} · {{end}}{{$s.Name}}{{if $s.Level}} <span class="level">({{$s.Level}})</span>{{end}}{{end}}</p>
+</section>
+{{end}}
+{{if .Links}}
+<section aria-labelledby="h-links">
+  <h2 id="h-links">{{$.T.links}}</h2>
+  <ul class="links">{{range .Links}}<li><a href="{{.URL}}" rel="me noopener">{{.Label}}</a></li>{{end}}</ul>
+</section>
+{{end}}
+{{end}}{{end}}
