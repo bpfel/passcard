@@ -69,6 +69,13 @@ async function login() {
 }
 
 document.addEventListener("click", (e) => {
+  const sh = e.target.closest("[data-share-url]");
+  if (sh) {
+    const url = sh.dataset.shareUrl;
+    if (navigator.share) navigator.share({ title: sh.dataset.shareTitle || "", url }).catch(() => {});
+    else navigator.clipboard.writeText(url).then(() => { sh.textContent = "Link copied"; });
+    return;
+  }
   const btn = e.target.closest("[data-passkey]");
   if (!btn) return;
   if (!window.PublicKeyCredential) { showError("This browser does not support passkeys."); return; }
@@ -86,6 +93,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (last && last.startsWith("/owner/share/")) {
     document.querySelectorAll("a[data-last-share]").forEach((a) => { a.href = last; });
   }
+  document.querySelectorAll("input.copy").forEach((i) => i.addEventListener("focus", () => i.select()));
   if (!navigator.onLine) document.querySelectorAll(".offline-note").forEach((n) => { n.hidden = false; });
   if (!window.matchMedia("(display-mode: standalone)").matches) {
     document.querySelectorAll(".install-hint").forEach((n) => { n.hidden = false; });

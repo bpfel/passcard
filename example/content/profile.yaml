@@ -1,6 +1,8 @@
 # Example content for passcard. Copy this directory, replace everything, and
 # point PASSCARD_CONTENT at it. See docs/content-format.md.
 languages: [en, de]          # first one is the default
+cv_pdf: cv.pdf               # optional, offered to Pass holders only
+cv_pdf_name: Jane-Doe-CV.pdf
 
 owner:
   name: Jane Doe

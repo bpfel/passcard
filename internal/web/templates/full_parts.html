@@ -1,0 +1,17 @@
+{{define "banner"}}{{if .Holder}}
+<form class="full-banner" method="post" action="/pass/forget">
+  <span>{{.T.full_for}} <strong>{{.Holder}}</strong></span>
+  <input type="hidden" name="lang" value="{{.Lang}}">
+  <button class="link">{{.T.forget}}</button>
+</form>
+{{end}}{{end}}
+{{define "full_contact"}}{{with .Body}}
+<ul class="contact">
+  {{if .Mobile}}<li><a href="tel:{{.Mobile}}">{{.Mobile}}</a></li>{{end}}
+  {{if .Email}}<li><a href="mailto:{{.Email}}">{{.Email}}</a></li>{{end}}
+  {{with .Work}}<li class="work">{{.Title}}, {{.Org}}{{if .Email}} · <a href="mailto:{{.Email}}">{{.Email}}</a>{{end}}{{if .Phone}} · <a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}</li>{{end}}
+</ul>
+{{if .HasPDF}}<p><a class="button primary" href="/cv.pdf" download>{{$.T.download_cv}}</a></p>{{end}}
+{{end}}{{end}}
+{{define "details"}}{{if .Details}}<ul class="details">{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
+{{define "pdf"}}{{if .Body.HasPDF}}<p><a class="button primary" href="/cv.pdf" download>{{.T.download_cv}}</a></p>{{end}}{{end}}

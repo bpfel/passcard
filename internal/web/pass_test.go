@@ -1,0 +1,204 @@
+package web
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/bpfel/passcard/internal/store"
+)
+
+// openPassLink follows a Pass link and returns the device cookie it sets.
+func openPassLink(t *testing.T, h http.Handler, p *store.Pass, ua string) *http.Cookie {
+	t.Helper()
+	req := httptest.NewRequest("GET", "/p/"+p.Token, nil)
+	req.Header.Set("User-Agent", ua)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("open pass: %d %s", rec.Code, rec.Body)
+	}
+	if rec.Header().Get("Referrer-Policy") != "no-referrer" {
+		t.Error("pass link page must not send a referrer")
+	}
+	for _, c := range rec.Result().Cookies() {
+		if strings.HasSuffix(c.Name, passCookie) {
+			if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
+				t.Errorf("weak pass cookie: %+v", c)
+			}
+			return c
+		}
+	}
+	t.Fatal("no pass cookie")
+	return nil
+}
+
+func withCookie(c *http.Cookie) func(*http.Request) { return func(r *http.Request) { r.AddCookie(c) } }
+
+func TestPassGrantsFull(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	ctx := context.Background()
+	p, err := s.store.NewPass(ctx, "Acme AG – Head of X", store.KindApplication, "", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := openPassLink(t, h, p, "Mozilla/5.0 (Linux; Android 15) Chrome/140")
+	for path, want := range map[string][]string{
+		"/en/":   {"jane@example.org", "Full view for", "Acme AG – Head of X", "Download CV"},
+		"/de/cv": {"FULL-ONLY-DETAIL: modellbasierte", "Lebenslauf herunterladen"},
+	} {
+		rec := do(t, h, "GET", path, nil, withCookie(c))
+		body := rec.Body.String()
+		for _, w := range want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s with Pass lacks %q", path, w)
+			}
+		}
+		if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "no-store") {
+			t.Errorf("%s: Full must not be cached, got %q", path, cc)
+		}
+		if !strings.Contains(rec.Header().Get("Vary"), "Cookie") {
+			t.Errorf("%s: missing Vary: Cookie", path)
+		}
+	}
+	pdf := do(t, h, "GET", "/cv.pdf", nil, withCookie(c))
+	if pdf.Code != http.StatusOK || !strings.HasPrefix(pdf.Body.String(), "%PDF-") {
+		t.Errorf("cv.pdf with Pass: %d", pdf.Code)
+	}
+	events, _ := s.store.PassEvents(ctx, p.ID, 50)
+	kinds := map[string]int{}
+	for _, e := range events {
+		kinds[e.Kind]++
+	}
+	if kinds["open"] != 1 || kinds["view"] != 2 || kinds["download"] != 1 {
+		t.Errorf("logged events: %v", kinds)
+	}
+}
+
+func TestNoPassNoFull(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	if rec := do(t, h, "GET", "/cv.pdf", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("cv.pdf without Pass: %d", rec.Code)
+	}
+	if rec := do(t, h, "GET", "/p/not-a-real-token", nil); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "FULL-ONLY") {
+		t.Errorf("bogus pass: %d", rec.Code)
+	}
+	bogus := &http.Cookie{Name: s.cookieName(passCookie), Value: "forged"}
+	if body := do(t, h, "GET", "/en/", nil, withCookie(bogus)).Body.String(); strings.Contains(body, "FULL-ONLY") || strings.Contains(body, "jane@example.org") {
+		t.Error("forged cookie got Full")
+	}
+}
+
+func TestRevokeAndExpiryEndFull(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	ctx := context.Background()
+	now := time.Now()
+	s.store.SetClock(func() time.Time { return now })
+	p, _ := s.store.NewPass(ctx, "Revoke me", store.KindManual, "", now.Add(48*time.Hour))
+	c := openPassLink(t, h, p, "ua")
+	if !strings.Contains(do(t, h, "GET", "/en/cv", nil, withCookie(c)).Body.String(), "FULL-ONLY") {
+		t.Fatal("valid pass should show Full")
+	}
+	now = now.Add(49 * time.Hour)
+	if strings.Contains(do(t, h, "GET", "/en/cv", nil, withCookie(c)).Body.String(), "FULL-ONLY") {
+		t.Error("expired pass still shows Full")
+	}
+	if rec := do(t, h, "GET", "/p/"+p.Token, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("expired pass link: %d", rec.Code)
+	}
+	now = now.Add(-49 * time.Hour)
+	auth := signedIn(t, s)
+	if rec := do(t, h, "POST", "/owner/passes/"+itoa(p.ID)+"/revoke", url.Values{}, auth); rec.Code != http.StatusSeeOther {
+		t.Fatalf("revoke: %d", rec.Code)
+	}
+	if strings.Contains(do(t, h, "GET", "/en/cv", nil, withCookie(c)).Body.String(), "FULL-ONLY") {
+		t.Error("revoked pass still shows Full")
+	}
+}
+
+func TestForgetDevice(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	p, _ := s.store.NewPass(context.Background(), "x", store.KindManual, "", time.Time{})
+	c := openPassLink(t, h, p, "ua")
+	if rec := do(t, h, "POST", "/pass/forget", url.Values{"lang": {"de"}}, withCookie(c)); rec.Header().Get("Location") != "/de/" {
+		t.Fatalf("forget: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if strings.Contains(do(t, h, "GET", "/en/cv", nil, withCookie(c)).Body.String(), "FULL-ONLY") {
+		t.Error("forgotten device still shows Full")
+	}
+}
+
+func TestPoolPassLifecycle(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	ctx := context.Background()
+	auth := signedIn(t, s)
+	body := do(t, h, "GET", "/owner/share/pool", nil, auth).Body.String()
+	if strings.Count(body, "Offline Pass #") != store.PoolSize {
+		t.Fatalf("pool page should show %d Passes", store.PoolSize)
+	}
+	pool, _ := s.store.Pool(ctx)
+	first := pool[0]
+	// Contact Card with "include Pass" carries the first pooled Pass.
+	if cb := do(t, h, "GET", "/owner/share/contact?m=1&e=0&w=0&p=1", nil, auth).Body.String(); !strings.Contains(cb, "Includes Offline Pass #"+itoa(first.ID)) {
+		t.Error("contact card does not include the pooled Pass")
+	}
+	openPassLink(t, h, first, "ua")
+	got, _ := s.store.Pass(ctx, first.ID)
+	if got.Kind != store.KindInPerson || got.ExpiresAt.IsZero() {
+		t.Errorf("pooled pass after use: kind %s, expires %v", got.Kind, got.ExpiresAt)
+	}
+	if pool, _ := s.store.FillPool(ctx); len(pool) != store.PoolSize || pool[0].ID == first.ID {
+		t.Error("pool was not refilled after a Pass left it")
+	}
+	// Labelling works from the pool page form.
+	if rec := do(t, h, "POST", "/owner/passes/"+itoa(first.ID), url.Values{"label": {"Met at Swissmem"}, "expires": {"keep"}, "next": {"/owner/share/pool"}}, auth); rec.Header().Get("Location") != "/owner/share/pool" {
+		t.Errorf("label: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	got, _ = s.store.Pass(ctx, first.ID)
+	if got.Label != "Met at Swissmem" || got.ExpiresAt.IsZero() {
+		t.Errorf("after label: %+v", got)
+	}
+}
+
+func TestOwnerPassPages(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	auth := signedIn(t, s)
+	rec := do(t, h, "POST", "/owner/passes", url.Values{"label": {"Jane Recruiter"}, "kind": {"application"}, "expires": {"never"}}, auth)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	detail := do(t, h, "GET", rec.Header().Get("Location"), nil, auth).Body.String()
+	for _, want := range []string{"Jane Recruiter", "https://card.example.org/p/", "<svg", "Revoke this Pass"} {
+		if !strings.Contains(detail, want) {
+			t.Errorf("pass page lacks %q", want)
+		}
+	}
+	if rec := do(t, h, "POST", "/owner/passes", url.Values{"label": {""}}, auth); rec.Code != http.StatusBadRequest {
+		t.Errorf("empty label: %d", rec.Code)
+	}
+	if !strings.Contains(do(t, h, "GET", "/owner/passes", nil, auth).Body.String(), "Jane Recruiter") {
+		t.Error("list lacks the pass")
+	}
+	if rec := do(t, h, "POST", "/owner/passes/1", url.Values{"label": {"Jane Recruiter"}, "expires": {"keep"}, "next": {"https://evil.example"}}, auth); rec.Header().Get("Location") == "https://evil.example" {
+		t.Error("open redirect via next")
+	}
+	// Owner pages about Passes need the Owner.
+	if rec := do(t, h, "GET", "/owner/passes", nil); rec.Code != http.StatusSeeOther {
+		t.Errorf("passes without session: %d", rec.Code)
+	}
+}
+
+func itoa(n int64) string { return strconvFormat(n) }
+
+func strconvFormat(n int64) string { return fmt.Sprint(n) }
