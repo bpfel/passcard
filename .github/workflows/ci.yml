@@ -25,7 +25,7 @@ jobs:
       - name: example content loads in the built binary
         run: |
           go build -o passcard ./cmd/passcard
-          PASSCARD_CONTENT=example/content PASSCARD_LISTEN=127.0.0.1:8080 ./passcard &
+          PASSCARD_CONTENT=example/content PASSCARD_DATA="$RUNNER_TEMP/data" PASSCARD_LISTEN=127.0.0.1:8080 ./passcard &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 0.5; done
           curl -fsS http://127.0.0.1:8080/en/ | grep -q "Jane Doe"
           PASSCARD_LISTEN=127.0.0.1:8080 ./passcard healthcheck
