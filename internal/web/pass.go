@@ -1,0 +1,138 @@
+package web
+
+import (
+	"bytes"
+	"errors"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/bpfel/passcard/internal/full"
+	"github.com/bpfel/passcard/internal/public"
+	"github.com/bpfel/passcard/internal/store"
+)
+
+// passCookie holds a device session for a Pass. SameSite=Lax so that a Pass
+// link opened from an email or a QR scanner still counts as signed in.
+const passCookie = "pass"
+
+// passCookieTTL bounds how long a device stays recognised; revoking or
+// expiring the Pass ends Full immediately regardless.
+const passCookieTTL = 365 * 24 * time.Hour
+
+// holder returns the Pass holder behind the request, or nil.
+func (s *Server) holder(r *http.Request) *store.Holder {
+	h, err := s.store.HolderBySession(r.Context(), s.cookie(r, passCookie))
+	if err != nil {
+		s.log.Error("pass session", "err", err)
+		return nil
+	}
+	return h
+}
+
+func (s *Server) record(r *http.Request, h *store.Holder, kind, detail string) {
+	if err := s.store.Record(r.Context(), h, kind, r.URL.Path, detail); err != nil {
+		s.log.Error("record", "err", err)
+	}
+}
+
+// openPass handles /p/{token}: the link inside every Pass.
+func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
+	lang := negotiate(r.Header.Get("Accept-Language"), s.profile.Languages)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer") // never leak the token onwards
+	if !s.passRate.allow("open:" + clientIP(r)) {
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
+	p, err := s.store.PassByToken(r.Context(), r.PathValue("token"))
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !p.Valid(s.store.Now())) {
+		s.render(w, r, http.StatusNotFound, "pass_invalid", lang, "", nil)
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	// Re-opening the link on a device that already holds this Pass changes nothing.
+	if h := s.holder(r); h != nil && h.Pass.ID == p.ID {
+		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
+		return
+	}
+	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.setCookie(w, passCookie, v.Session, passCookieTTL, http.SameSiteLaxMode)
+	s.onPassOpened(r, v)
+	http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
+}
+
+// onPassOpened is where later steps notify the Owner.
+func (s *Server) onPassOpened(r *http.Request, v *store.Visit) {
+	s.log.Info("pass opened", "pass", v.Pass.ID, "first_use", v.FirstUse, "devices", v.NewDevice)
+	if s.notify != nil {
+		s.notify.PassOpened(r.Context(), v)
+	}
+}
+
+func (s *Server) forgetDevice(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if tok := s.cookie(r, passCookie); tok != "" {
+		_ = s.store.ForgetDevice(r.Context(), tok)
+	}
+	s.clearCookie(w, passCookie)
+	lang := r.PostFormValue("lang")
+	if !slices.Contains(s.profile.Languages, lang) {
+		lang = s.profile.Languages[0]
+	}
+	http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
+}
+
+// cvPDF serves the CV PDF to Pass holders only; others get a plain 404.
+func (s *Server) cvPDF(w http.ResponseWriter, r *http.Request) {
+	h := s.holder(r)
+	if h == nil || len(s.profile.CVPDFBytes) == 0 {
+		s.notFound(w, r, s.profile.Languages[0])
+		return
+	}
+	s.record(r, h, "download", s.profile.CVPDFName)
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+s.profile.CVPDFName+`"`)
+	w.Header().Set("Cache-Control", "private, no-store")
+	http.ServeContent(w, r, s.profile.CVPDFName, s.started, bytes.NewReader(s.profile.CVPDFBytes))
+}
+
+func (s *Server) card(lang string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Vary", "Cookie")
+		if h := s.holder(r); h != nil {
+			s.record(r, h, "view", lang)
+			s.renderFull(w, r, "card_full", lang, "", h, full.NewCard(s.profile, lang, h.Pass.DisplayLabel()))
+			return
+		}
+		s.render(w, r, http.StatusOK, "card", lang, "", public.NewCard(s.profile, lang))
+	}
+}
+
+func (s *Server) cv(lang string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Vary", "Cookie")
+		if h := s.holder(r); h != nil {
+			s.record(r, h, "view", lang)
+			s.renderFull(w, r, "cv_full", lang, "/cv", h, full.NewCV(s.profile, lang))
+			return
+		}
+		s.render(w, r, http.StatusOK, "cv", lang, "/cv", public.NewCV(s.profile, lang))
+	}
+}
+
+func (s *Server) renderFull(w http.ResponseWriter, r *http.Request, page, lang, suffix string, h *store.Holder, body any) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	s.renderWith(w, r, http.StatusOK, page, lang, suffix, body, h.Pass.DisplayLabel())
+}

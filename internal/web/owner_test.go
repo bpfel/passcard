@@ -136,7 +136,7 @@ func TestShareContact(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("contact: %d", rec.Code)
 	}
-	for _, want := range []string{"<svg", "Mobile &#43;41 79 000 00 00", "Lead Systems Engineer, Example Corp", "https://card.example.org/", `data-remember-share="/owner/share/contact?m=1&amp;e=0&amp;w=1"`} {
+	for _, want := range []string{"<svg", "Mobile &#43;41 79 000 00 00", "Lead Systems Engineer, Example Corp", "https://card.example.org/", `data-remember-share="/owner/share/contact?m=1&amp;e=0&amp;w=1&amp;p=0"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("contact page lacks %q", want)
 		}

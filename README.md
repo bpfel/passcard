@@ -5,7 +5,8 @@ A self-hosted digital business card with tiered access.
 - **Card**: a public, minimal page about one person, at their own address, in several languages.
 - **CV**: the public summary of their career.
 - **Owner app** (`/owner/`): an installable PWA, signed in with passkeys only. It shows the Contact Card and the Card link as QR codes, and works offline.
-- *Coming:* a private **Full** tier behind revocable personal **Passes**, access requests, analytics, and a small game.
+- **Full** tier: contact details, CV details and the CV PDF, only for holders of a **Pass**. A Pass is a personal, revocable link (`/p/…`), labelled by the Owner. Every device and visit is logged.
+- *Coming:* access requests, analytics, and a small game.
 
 Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript; the Owner app runs only its own.
 
@@ -51,6 +52,13 @@ There are no passwords. On first start the server writes a one-time **setup code
 - Add more passkeys (laptop, second phone) under Passkeys.
 
 `passcard healthcheck` exits 0 if the server answers on `/healthz`, for container health checks in an image with no shell.
+
+## Passes
+
+- Create Passes in the Owner app: manual, *in person* (expires 30 days after creation), or *application* (never expires; revoke by hand). The Pass page shows the link and QR, its devices and its log.
+- **Offline Passes**: the app keeps 5 unlabelled Passes ready. A Contact Card with *Include Pass* uses the first one. A pooled Pass leaves the pool on first use and then lasts 30 days; label it afterwards.
+- Opening a Pass link sets a device cookie (HttpOnly, Secure, SameSite=Lax). Full is checked on every request, so revoking or expiry takes effect immediately.
+- Pass tokens are stored so the Owner can show the QR again. Protect the data volume like any other secret.
 
 ## Security
 
