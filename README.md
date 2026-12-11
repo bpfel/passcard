@@ -51,7 +51,7 @@ There are no passwords. On first start the server writes a one-time **setup code
 - A recovery code signs every device out and lets you register a passkey on a new device.
 - Add more passkeys (laptop, second phone) under Passkeys.
 
-`passcard healthcheck` exits 0 if the server answers on `/healthz`, for container health checks in an image with no shell.
+`passcard healthcheck` exits 0 if the server answers on `/healthz`, for container health checks in an image with no shell. `passcard check` validates a content directory and exits, for CI in your content repository.
 
 ## Passes
 

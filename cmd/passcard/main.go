@@ -10,7 +10,8 @@
 // See README.md for mail, push and GeoIP settings.
 //
 // "passcard healthcheck" asks the running server for /healthz and exits 0 or 1,
-// so the container image needs no shell tools.
+// so the container image needs no shell tools. "passcard check" validates the
+// content directory and exits, for CI in the content repository.
 package main
 
 import (
@@ -35,6 +36,14 @@ func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck(env("PASSCARD_LISTEN", ":8080")))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "check" {
+		if err := check(); err != nil {
+			log.Error("content is not valid", "err", err)
+			os.Exit(1)
+		}
+		log.Info("content is valid")
+		return
 	}
 	if err := run(log); err != nil {
 		log.Error("fatal", "err", err)
@@ -114,6 +123,16 @@ func writeSetupCode(ctx context.Context, db *store.Store, dataDir string, log *s
 	}
 	log.Info("no Owner passkey yet: open /owner/ and enter the setup code", "file", path)
 	return os.WriteFile(path, []byte(code+"\n"), 0o600)
+}
+
+// check loads everything the server would load from the content directory.
+func check() error {
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return err
+	}
+	_, err = content.Load(cfg.ContentDir)
+	return err
 }
 
 func healthcheck(addr string) int {
