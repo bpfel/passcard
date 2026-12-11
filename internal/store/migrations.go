@@ -85,4 +85,13 @@ var migrations = []string{
 		user_agent TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL
 	);`,
+	// 4: rough places for Pass logs, cookieless daily counts
+	`ALTER TABLE devices ADD COLUMN place TEXT NOT NULL DEFAULT '';
+	ALTER TABLE events ADD COLUMN place TEXT NOT NULL DEFAULT '';
+	CREATE TABLE daily (
+		day TEXT NOT NULL,
+		key TEXT NOT NULL,
+		n INTEGER NOT NULL,
+		PRIMARY KEY (day, key)
+	) WITHOUT ROWID;`,
 }
