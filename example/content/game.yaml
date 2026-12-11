@@ -41,6 +41,15 @@ scenes:
     ending:
       kind: dystopia
       title: { en: The blame loop, de: Die Schuldschleife }
+achievements:
+  - id: caffeinated
+    title: { en: Caffeinated, de: Koffeiniert }
+    text: { en: Found the mug., de: Die Tasse gefunden. }
+    items: all
+  - id: both_worlds
+    title: { en: Both worlds, de: Beide Welten }
+    text: { en: Saw every ending., de: Alle Enden gesehen. }
+    endings: all
 art:
   mug: |
     palette:

@@ -116,3 +116,17 @@ art:                               # pixel grids in the avatar format, inline
 ```
 
 Loading checks that every choice leads to a scene, every scene can be reached, and every scene either has choices or is an ending (at most 30 endings). Wide scenes (for example 80×50) look best. Grids scale without smoothing.
+
+### Achievements
+
+Optional, purely cosmetic badges, listed at `/{lang}/achievements`. Each one has exactly one condition:
+
+```yaml
+achievements:
+  - id: caffeinated
+    title: { en: Caffeinated, de: Koffeiniert }
+    text: { en: Found the mug., de: Die Tasse gefunden. }
+    items: all            # or  item: mug  |  ending: filter  |  endings: all / true / fine / dystopia
+```
+
+An achievement is announced on the page where it unlocks. Like the rest of the game, progress lives in the link, not in a cookie. For Pass holders, unlocks are logged.

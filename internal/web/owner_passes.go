@@ -317,6 +317,9 @@ func describeEvent(e store.Event) string {
 		if id, ok := strings.CutPrefix(e.Detail, "item:"); ok {
 			return "Game: found the " + id
 		}
+		if id, ok := strings.CutPrefix(e.Detail, "achievement:"); ok {
+			return "Game: unlocked “" + id + "”"
+		}
 	}
 	if e.Detail != "" {
 		return e.Kind + ": " + e.Detail

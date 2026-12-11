@@ -93,11 +93,46 @@ func TestGameLoggedForHolders(t *testing.T) {
 			got = append(got, e.Detail)
 		}
 	}
-	if strings.Join(got, ",") != "ending:blame,item:mug" {
+	if strings.Join(got, ",") != "ending:blame,achievement:caffeinated,item:mug" {
 		t.Errorf("game events: %v", got)
 	}
 	page := do(t, h, "GET", "/owner/passes/1", nil, signedIn(t, s)).Body.String()
 	if !strings.Contains(page, "Game: found the mug") {
 		t.Error("pass page lacks the game log")
+	}
+}
+
+func TestAchievements(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	// Finding the mug unlocks "Caffeinated" on exactly that page.
+	found := get(t, h, "/en/play/desk?s=1.0&found=mug").Body.String()
+	if !strings.Contains(found, "Achievement unlocked") || !strings.Contains(found, "Caffeinated") {
+		t.Fatal("no unlock on finding")
+	}
+	if again := get(t, h, "/en/play/desk?s=1.0").Body.String(); strings.Contains(again, "Achievement unlocked") {
+		t.Error("unlock shown again")
+	}
+	// Faking found= without the bit set does nothing.
+	if fake := get(t, h, "/en/play/desk?s=0.0&found=mug").Body.String(); strings.Contains(fake, "Achievement unlocked") {
+		t.Error("unlock without the item")
+	}
+	// Seeing the second ending unlocks "Both worlds".
+	if end := get(t, h, "/en/play/filter?s=1.2").Body.String(); !strings.Contains(end, "Both worlds") {
+		t.Error("no unlock for all endings")
+	}
+	if end := get(t, h, "/en/play/filter?s=1.3").Body.String(); strings.Contains(end, "Achievement unlocked") {
+		t.Error("revisiting an ending unlocks again")
+	}
+	page := get(t, h, "/en/achievements?s=1.0")
+	body := page.Body.String()
+	if page.Code != 200 || !strings.Contains(body, "1/2") || !strings.Contains(body, "🔒 ???") || strings.Contains(body, "Both worlds") {
+		t.Errorf("achievements page: %d", page.Code)
+	}
+	if !strings.Contains(get(t, h, "/de/achievements?s=1.3").Body.String(), "2/2") {
+		t.Error("German page, all done")
+	}
+	if c := get(t, h, "/en/achievements").Result().Cookies(); len(c) != 0 {
+		t.Error("achievements set a cookie")
 	}
 }
