@@ -1,0 +1,353 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Pass kinds.
+const (
+	KindManual      = "manual"      // created by hand in the Owner app
+	KindInPerson    = "in_person"   // shown as a QR code to someone met in person
+	KindApplication = "application" // put into a job application
+	KindRequest     = "request"     // issued by approving an Access Request
+	KindPool        = "pool"        // pre-issued for offline use, not handed out yet
+)
+
+// InPersonTTL is how long an in-person Pass lasts after it is first used.
+const InPersonTTL = 30 * 24 * time.Hour
+
+// PoolSize is how many unlabelled Passes the Owner app keeps ready offline.
+const PoolSize = 5
+
+// ErrNotFound is returned for unknown ids.
+var ErrNotFound = errors.New("not found")
+
+// Pass is a personal, revocable credential for Full.
+type Pass struct {
+	ID          int64
+	Token       string // kept so the Owner can show the link and QR again
+	Label       string
+	Kind        string
+	Note        string
+	CreatedAt   time.Time
+	ExpiresAt   time.Time // zero: never
+	RevokedAt   time.Time
+	FirstUsedAt time.Time
+	LastUsedAt  time.Time
+	Devices     int
+}
+
+// Status is "active", "revoked", "expired" or "unused".
+func (p *Pass) Status(now time.Time) string {
+	switch {
+	case !p.RevokedAt.IsZero():
+		return "revoked"
+	case !p.ExpiresAt.IsZero() && !now.Before(p.ExpiresAt):
+		return "expired"
+	case p.FirstUsedAt.IsZero():
+		return "unused"
+	}
+	return "active"
+}
+
+// Valid reports whether the Pass grants Full right now.
+func (p *Pass) Valid(now time.Time) bool {
+	s := p.Status(now)
+	return s == "active" || s == "unused"
+}
+
+// DisplayLabel never returns an empty string.
+func (p *Pass) DisplayLabel() string {
+	if strings.TrimSpace(p.Label) != "" {
+		return p.Label
+	}
+	return "Unlabelled Pass #" + strconv.FormatInt(p.ID, 10)
+}
+
+const passCols = `p.id, p.token, p.label, p.kind, p.note, p.created_at, p.expires_at, p.revoked_at, p.first_used_at, p.last_used_at,
+	(SELECT count(*) FROM devices d WHERE d.pass_id = p.id)`
+
+func scanPass(row interface{ Scan(...any) error }) (*Pass, error) {
+	var p Pass
+	var created int64
+	var exp, rev, first, last sql.NullInt64
+	if err := row.Scan(&p.ID, &p.Token, &p.Label, &p.Kind, &p.Note, &created, &exp, &rev, &first, &last, &p.Devices); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	p.CreatedAt = time.Unix(created, 0)
+	p.ExpiresAt, p.RevokedAt, p.FirstUsedAt, p.LastUsedAt = fromUnix(exp), fromUnix(rev), fromUnix(first), fromUnix(last)
+	return &p, nil
+}
+
+// NewPass issues a Pass. A zero expiry means it never expires.
+func (s *Store) NewPass(ctx context.Context, label, kind, note string, expires time.Time) (*Pass, error) {
+	tok := Token(18)
+	var exp any
+	if !expires.IsZero() {
+		exp = unix(expires)
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO passes (token, label, kind, note, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		tok, strings.TrimSpace(label), kind, strings.TrimSpace(note), unix(s.now()), exp)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := res.LastInsertId()
+	return s.Pass(ctx, id)
+}
+
+// Pass loads one Pass by id.
+func (s *Store) Pass(ctx context.Context, id int64) (*Pass, error) {
+	return scanPass(s.db.QueryRowContext(ctx, `SELECT `+passCols+` FROM passes p WHERE p.id = ?`, id))
+}
+
+// PassByToken loads the Pass a link carries.
+func (s *Store) PassByToken(ctx context.Context, token string) (*Pass, error) {
+	if token == "" {
+		return nil, ErrNotFound
+	}
+	return scanPass(s.db.QueryRowContext(ctx, `SELECT `+passCols+` FROM passes p WHERE p.token = ?`, token))
+}
+
+// Passes lists all Passes except the offline pool, newest first.
+func (s *Store) Passes(ctx context.Context) ([]*Pass, error) {
+	return s.queryPasses(ctx, `SELECT `+passCols+` FROM passes p WHERE p.kind != ? ORDER BY coalesce(p.last_used_at, p.created_at) DESC`, KindPool)
+}
+
+// Pool lists the pre-issued Passes, oldest first.
+func (s *Store) Pool(ctx context.Context) ([]*Pass, error) {
+	return s.queryPasses(ctx, `SELECT `+passCols+` FROM passes p WHERE p.kind = ? AND p.revoked_at IS NULL ORDER BY p.id`, KindPool)
+}
+
+func (s *Store) queryPasses(ctx context.Context, q string, args ...any) ([]*Pass, error) {
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Pass
+	for rows.Next() {
+		p, err := scanPass(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// FillPool tops the offline pool up to PoolSize.
+func (s *Store) FillPool(ctx context.Context) ([]*Pass, error) {
+	pool, err := s.Pool(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for len(pool) < PoolSize {
+		p, err := s.NewPass(ctx, "", KindPool, "", time.Time{})
+		if err != nil {
+			return nil, err
+		}
+		pool = append(pool, p)
+	}
+	return pool, nil
+}
+
+// UpdatePass changes label, note and expiry. Labelling a pooled Pass takes
+// it out of the pool as an in-person Pass.
+func (s *Store) UpdatePass(ctx context.Context, id int64, label, note string, expires time.Time) error {
+	var exp any
+	if !expires.IsZero() {
+		exp = unix(expires)
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE passes SET label = ?, note = ?, expires_at = ?,
+		kind = CASE WHEN kind = ? AND ? != '' THEN ? ELSE kind END WHERE id = ?`,
+		strings.TrimSpace(label), strings.TrimSpace(note), exp, KindPool, strings.TrimSpace(label), KindInPerson, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// RevokePass ends a Pass immediately, on every device.
+func (s *Store) RevokePass(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE passes SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, unix(s.now()), id)
+	return err
+}
+
+// Visit is what opening a Pass link produced.
+type Visit struct {
+	Pass      *Pass
+	Session   string // new device session token for the cookie
+	FirstUse  bool
+	NewDevice int // device count after this visit
+}
+
+// OpenPass records a Pass link being opened on a new device and returns a
+// device session. A pooled Pass leaves the pool on first use and starts its
+// in-person expiry.
+func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent string) (*Visit, error) {
+	now := s.now()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	first := p.FirstUsedAt.IsZero()
+	if first {
+		if p.Kind == KindPool {
+			if _, err := tx.ExecContext(ctx, `UPDATE passes SET kind = ?, expires_at = ? WHERE id = ?`, KindInPerson, unix(now.Add(InPersonTTL)), p.ID); err != nil {
+				return nil, err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE passes SET first_used_at = ? WHERE id = ? AND first_used_at IS NULL`, unix(now), p.ID); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE passes SET last_used_at = ? WHERE id = ?`, unix(now), p.ID); err != nil {
+		return nil, err
+	}
+	tok := Token(32)
+	res, err := tx.ExecContext(ctx, `INSERT INTO devices (pass_id, session_hash, user_agent, first_seen, last_seen) VALUES (?, ?, ?, ?, ?)`,
+		p.ID, Hash(tok), truncate(userAgent, 300), unix(now), unix(now))
+	if err != nil {
+		return nil, err
+	}
+	devID, _ := res.LastInsertId()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind) VALUES (?, ?, ?, 'open')`, p.ID, devID, unix(now)); err != nil {
+		return nil, err
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM devices WHERE pass_id = ?`, p.ID).Scan(&n); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	fresh, err := s.Pass(ctx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &Visit{Pass: fresh, Session: tok, FirstUse: first, NewDevice: n}, nil
+}
+
+// Holder is a device that holds a Pass.
+type Holder struct {
+	Pass     *Pass
+	DeviceID int64
+}
+
+// HolderBySession resolves a device session cookie. It returns nil if the
+// session is unknown or its Pass no longer grants Full.
+func (s *Store) HolderBySession(ctx context.Context, session string) (*Holder, error) {
+	if session == "" {
+		return nil, nil
+	}
+	var passID, devID int64
+	err := s.db.QueryRowContext(ctx, `SELECT pass_id, id FROM devices WHERE session_hash = ?`, Hash(session)).Scan(&passID, &devID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.Pass(ctx, passID)
+	if err != nil {
+		return nil, err
+	}
+	if !p.Valid(s.now()) {
+		return nil, nil
+	}
+	return &Holder{Pass: p, DeviceID: devID}, nil
+}
+
+// Record logs what a Pass holder did.
+func (s *Store) Record(ctx context.Context, h *Holder, kind, path, detail string) error {
+	now := unix(s.now())
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind, path, detail) VALUES (?, ?, ?, ?, ?, ?)`,
+		h.Pass.ID, h.DeviceID, now, kind, truncate(path, 200), truncate(detail, 200)); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE devices SET last_seen = ? WHERE id = ?; UPDATE passes SET last_used_at = ? WHERE id = ?`, now, h.DeviceID, now, h.Pass.ID)
+	return err
+}
+
+// ForgetDevice ends one device's session (the visitor's "not me" button).
+func (s *Store) ForgetDevice(ctx context.Context, session string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM devices WHERE session_hash = ?`, Hash(session))
+	return err
+}
+
+// Event is one logged action.
+type Event struct {
+	At       time.Time
+	Kind     string
+	Path     string
+	Detail   string
+	DeviceID int64
+}
+
+// PassEvents lists a Pass's log, newest first.
+func (s *Store) PassEvents(ctx context.Context, passID int64, limit int) ([]Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT at, kind, path, detail, coalesce(device_id, 0) FROM events WHERE pass_id = ? ORDER BY at DESC, id DESC LIMIT ?`, passID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Event
+	for rows.Next() {
+		var e Event
+		var at int64
+		if err := rows.Scan(&at, &e.Kind, &e.Path, &e.Detail, &e.DeviceID); err != nil {
+			return nil, err
+		}
+		e.At = time.Unix(at, 0)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// Device is one browser holding a Pass.
+type Device struct {
+	ID                  int64
+	UserAgent           string
+	FirstSeen, LastSeen time.Time
+}
+
+// PassDevices lists the devices of a Pass, oldest first.
+func (s *Store) PassDevices(ctx context.Context, passID int64) ([]Device, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, user_agent, first_seen, last_seen FROM devices WHERE pass_id = ? ORDER BY first_seen`, passID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Device
+	for rows.Next() {
+		var d Device
+		var f, l int64
+		if err := rows.Scan(&d.ID, &d.UserAgent, &f, &l); err != nil {
+			return nil, err
+		}
+		d.FirstSeen, d.LastSeen = time.Unix(f, 0), time.Unix(l, 0)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// PassStats counts active Passes and Passes opened in the last 7 days.
+func (s *Store) PassStats(ctx context.Context) (active, opened7d int, err error) {
+	now := unix(s.now())
+	err = s.db.QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM passes WHERE kind != ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)),
+		(SELECT count(DISTINCT pass_id) FROM events WHERE at > ?)`, KindPool, now, now-7*86400).Scan(&active, &opened7d)
+	return active, opened7d, err
+}
