@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/bpfel/passcard/internal/pixel"
 	"gopkg.in/yaml.v3"
 )
 
@@ -32,9 +33,59 @@ type Profile struct {
 	Links     []Link    `yaml:"links"`
 	Spoken    []Spoken  `yaml:"spoken_languages"`
 	CV        []Section `yaml:"cv"`
+	// Contact is never shown on Public pages: it feeds Full and Contact Cards.
+	Contact Contact `yaml:"contact"`
 
-	// AvatarSVG holds the avatar file's bytes, read at load time.
+	// AvatarSVG holds the avatar as SVG, read or rendered at load time.
 	AvatarSVG []byte `yaml:"-"`
+	// AvatarGrid is set when the avatar is a pixel grid (needed for app icons).
+	AvatarGrid *pixel.Grid `yaml:"-"`
+}
+
+// Contact holds the Owner's contact details.
+type Contact struct {
+	GivenName  string `yaml:"given_name"`
+	FamilyName string `yaml:"family_name"`
+	// PrivacyEmail is published only in the privacy notice.
+	PrivacyEmail string         `yaml:"privacy_email"`
+	Private      PrivateContact `yaml:"private"`
+	Work         *WorkContact   `yaml:"work"`
+}
+
+// PrivateContact is shown in Full and optionally put on Contact Cards.
+type PrivateContact struct {
+	Mobile string `yaml:"mobile"`
+	Email  string `yaml:"email"`
+}
+
+// WorkContact is the employer block of a Contact Card.
+type WorkContact struct {
+	Org     string   `yaml:"org"`
+	Title   string   `yaml:"title"`
+	Phone   string   `yaml:"phone"`
+	Email   string   `yaml:"email"`
+	Address *Address `yaml:"address"`
+}
+
+// Address is a postal address.
+type Address struct {
+	Street   string `yaml:"street"`
+	Postcode string `yaml:"postcode"`
+	City     string `yaml:"city"`
+	Country  string `yaml:"country"`
+}
+
+// Names returns given and family name, derived from owner.name if not set.
+func (p *Profile) Names() (given, family string) {
+	given, family = p.Contact.GivenName, p.Contact.FamilyName
+	if given == "" && family == "" {
+		parts := strings.Fields(p.Owner.Name)
+		if len(parts) > 0 {
+			family = parts[len(parts)-1]
+			given = strings.Join(parts[:len(parts)-1], " ")
+		}
+	}
+	return given, family
 }
 
 // Owner describes the person the site is about.
@@ -44,7 +95,8 @@ type Owner struct {
 	Headline Text   `yaml:"headline"`
 	Location Text   `yaml:"location"`
 	Bio      Text   `yaml:"bio"`
-	// Avatar is a file name inside the content directory (SVG only).
+	// Avatar is a file name inside the content directory: a pixel grid
+	// (.txt, preferred: also used for app icons) or an .svg.
 	Avatar string `yaml:"avatar"`
 }
 
@@ -96,28 +148,48 @@ func Load(dir string) (*Profile, error) {
 		return nil, fmt.Errorf("invalid %s: %w", ProfileFile, err)
 	}
 	if p.Owner.Avatar != "" {
-		svg, err := readAvatar(dir, p.Owner.Avatar)
-		if err != nil {
+		if err := p.readAvatar(dir); err != nil {
 			return nil, err
 		}
-		p.AvatarSVG = svg
 	}
 	return &p, nil
 }
 
-func readAvatar(dir, name string) ([]byte, error) {
-	if name != filepath.Base(name) || strings.HasPrefix(name, ".") {
-		return nil, fmt.Errorf("owner.avatar must be a plain file name inside the content directory, got %q", name)
+func (p *Profile) readAvatar(dir string) error {
+	name := p.Owner.Avatar
+	if ext := strings.ToLower(filepath.Ext(name)); ext != ".txt" && ext != ".svg" {
+		return fmt.Errorf("owner.avatar must be a .txt pixel grid or an .svg file, got %q", name)
 	}
-	if !strings.EqualFold(filepath.Ext(name), ".svg") {
-		return nil, fmt.Errorf("owner.avatar must be an .svg file, got %q", name)
+	b, err := ReadFile(dir, name)
+	if err != nil {
+		return fmt.Errorf("owner.avatar: %w", err)
+	}
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".txt":
+		g, err := pixel.Parse(b)
+		if err != nil {
+			return fmt.Errorf("avatar %q: %w", name, err)
+		}
+		p.AvatarGrid, p.AvatarSVG = g, g.SVG(p.Owner.Name)
+	case ".svg":
+		if !bytes.Contains(b, []byte("<svg")) {
+			return fmt.Errorf("avatar %q is not an SVG", name)
+		}
+		p.AvatarSVG = b
+	default:
+		return fmt.Errorf("owner.avatar must be a .txt pixel grid or an .svg file, got %q", name)
+	}
+	return nil
+}
+
+// ReadFile reads a file that must sit directly in the content directory.
+func ReadFile(dir, name string) ([]byte, error) {
+	if name == "" || name != filepath.Base(name) || strings.HasPrefix(name, ".") {
+		return nil, fmt.Errorf("must be a plain file name inside the content directory, got %q", name)
 	}
 	b, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
-		return nil, fmt.Errorf("read avatar: %w", err)
-	}
-	if !bytes.Contains(b, []byte("<svg")) {
-		return nil, fmt.Errorf("avatar %q is not an SVG", name)
+		return nil, fmt.Errorf("read %s: %w", name, err)
 	}
 	return b, nil
 }
@@ -190,6 +262,9 @@ func (p *Profile) validate() error {
 				add("%s.to: is before from", where)
 			}
 		}
+	}
+	if pe := p.Contact.PrivacyEmail; pe != "" && !strings.Contains(pe, "@") {
+		add("contact.privacy_email: not an email address")
 	}
 	return errors.Join(errs...)
 }

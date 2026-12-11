@@ -4,22 +4,26 @@ A self-hosted digital business card with tiered access.
 
 - **Card**: a public, minimal page about one person, at their own address, in several languages.
 - **CV**: the public summary of their career.
-- *Coming:* a private **Full** tier behind revocable personal **Passes**, access requests, QR sharing, an Owner PWA, and a small game.
+- **Owner app** (`/owner/`): an installable PWA, signed in with passkeys only. It shows the Contact Card and the Card link as QR codes, and works offline.
+- *Coming:* a private **Full** tier behind revocable personal **Passes**, access requests, analytics, and a small game.
 
-Go and SQLite in a single binary. No third-party scripts, fonts or trackers, and no JavaScript on the public pages so far.
+Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript; the Owner app runs only its own.
 
 ## Run the example
 
 ```sh
 docker build -t passcard .
-docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD/example/content:/content:ro" passcard
-# open http://127.0.0.1:8080
+docker run --rm -p 127.0.0.1:8080:8080 -e PASSCARD_BASE_URL=http://localhost:8080 \
+  -v "$PWD/example/content:/content:ro" -v passcard-data:/data passcard
+# open http://localhost:8080
+# Owner app: http://localhost:8080/owner/, setup code in the logs' file:
+docker run --rm -v passcard-data:/data alpine cat /data/setup-code.txt
 ```
 
 Or with Go 1.27+:
 
 ```sh
-PASSCARD_CONTENT=example/content PASSCARD_LISTEN=127.0.0.1:8080 go run ./cmd/passcard
+PASSCARD_CONTENT=example/content PASSCARD_DATA=/tmp/passcard PASSCARD_LISTEN=127.0.0.1:8080 go run ./cmd/passcard
 ```
 
 ## Your own card
@@ -34,14 +38,24 @@ One installation serves one person. There are no accounts or multi-tenancy.
 
 | Variable | Default | |
 |---|---|---|
-| `PASSCARD_CONTENT` | `/content` | Content directory. |
+| `PASSCARD_BASE_URL` | `http://localhost:8080` | Public origin. Must be `https://` except on localhost. Used for passkeys, QR codes and links. |
+| `PASSCARD_CONTENT` | `/content` | Content directory (mount read-only). |
+| `PASSCARD_DATA` | `/data` | Database and setup code (a volume). |
 | `PASSCARD_LISTEN` | `:8080` | Listen address. |
+
+## Owner sign-in
+
+There are no passwords. On first start the server writes a one-time **setup code** to `$PASSCARD_DATA/setup-code.txt`. Open `/owner/`, enter it, and create a passkey. You then get **10 recovery codes**, shown once; print them.
+
+- A recovery code signs every device out and lets you register a passkey on a new device.
+- Add more passkeys (laptop, second phone) under Passkeys.
 
 `passcard healthcheck` exits 0 if the server answers on `/healthz`, for container health checks in an image with no shell.
 
 ## Security
 
-- Strict CSP: `default-src 'none'`, same-origin styles and images only, no scripts.
+- Strict CSP: `default-src 'none'`, same-origin styles and images only. No scripts on public pages; the Owner app allows only its own same-origin script.
+- Owner: passkeys only, with user verification. Session tokens are stored hashed; cookies are `__Host-`, HttpOnly, Secure and SameSite=Strict. State changes require a same-origin `Origin`. Setup, recovery and passkey attempts are rate-limited per IP.
 - Tests fail if a page loads anything from another origin, contains a `<script>`, or shows Full-only content.
 - The container image is `scratch` with a non-root user. Run it with a read-only root filesystem.
 

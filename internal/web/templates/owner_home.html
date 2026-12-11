@@ -1,0 +1,9 @@
+{{define "main"}}
+<ul class="tiles">
+  <li><a href="/owner/share" data-last-share><strong>Share</strong><span>Contact Card, link{{block "share_extra" .}}{{end}}</span></a></li>
+  {{block "tiles" .}}{{end}}
+  <li><a href="/owner/passkeys"><strong>Passkeys</strong><span>Devices and recovery codes</span></a></li>
+</ul>
+<p class="install-hint small" hidden>Add this app to your home screen for offline QR codes and notifications.</p>
+<form method="post" action="/owner/logout"><button class="link">Sign out</button></form>
+{{end}}
