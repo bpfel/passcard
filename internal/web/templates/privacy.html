@@ -1,0 +1,32 @@
+{{define "title"}}{{.T.privacy}} · {{.Name}}{{end}}
+{{define "main"}}{{with .Body}}
+{{if eq $.Lang "de"}}
+<h1>Datenschutz</h1>
+<p>Verantwortlich für diese Seite ist {{.Controller}}{{if .Email}}, erreichbar unter <a href="mailto:{{.Email}}">{{.Email}}</a> oder über das <a href="/de/contact">Kontaktformular</a>{{else}}, erreichbar über das <a href="/de/contact">Kontaktformular</a>{{end}}.</p>
+<h2>Was diese Seite speichert</h2>
+<ul>
+<li><strong>Alle Besuchenden:</strong> keine Cookies, kein Tracking, keine eingebundenen Dienste Dritter. Gezählt werden höchstens anonyme Summen (z. B. Seitenaufrufe pro Tag). Der Server verarbeitet IP-Adressen nur kurzfristig im Arbeitsspeicher, um Missbrauch zu begrenzen.</li>
+<li><strong>Zugangsanfragen:</strong> Name, Firma, E-Mail, Grund und Nachricht. Abgelehnte oder unbeantwortete Anfragen werden nach 90 Tagen gelöscht, unbestätigte nach einem Tag.</li>
+<li><strong>Nachrichten</strong> aus dem Kontaktformular: Name, E-Mail und Text, gelöscht nach 12 Monaten.</li>
+<li><strong>Mit persönlichem Link (Pass):</strong> ein Cookie, das dein Gerät dem Link zuordnet, sowie Zeitpunkt, Gerätetyp, ungefährer Ort, aufgerufene Seiten und Downloads. So sehe ich, ob meine Unterlagen angekommen sind. Diese Daten werden 90 Tage nach Ablauf oder Widerruf des Links gelöscht. Mit «Dieses Gerät vergessen» löschst du das Cookie jederzeit.</li>
+</ul>
+<h2>Weitergabe</h2>
+<p>Daten werden nicht verkauft und nicht an Dritte weitergegeben. E-Mails werden über den Mailanbieter des Betreibers verschickt.</p>
+<h2>Deine Rechte</h2>
+<p>Du kannst Auskunft, Berichtigung oder Löschung deiner Daten verlangen (Schweizer DSG, DSGVO). Schreib einfach über das Kontaktformular{{if .Email}} oder an {{.Email}}{{end}}.</p>
+{{else}}
+<h1>Privacy</h1>
+<p>This site is run by {{.Controller}}{{if .Email}}, who you can reach at <a href="mailto:{{.Email}}">{{.Email}}</a> or through the <a href="/en/contact">contact form</a>{{else}}, who you can reach through the <a href="/en/contact">contact form</a>{{end}}.</p>
+<h2>What this site stores</h2>
+<ul>
+<li><strong>Everyone:</strong> no cookies, no tracking, no third-party services. At most anonymous totals are counted (such as page views per day). IP addresses are only held briefly in memory to limit abuse.</li>
+<li><strong>Access Requests:</strong> name, company, email, reason and message. Declined or unanswered requests are deleted after 90 days, unconfirmed ones after a day.</li>
+<li><strong>Messages</strong> from the contact form: name, email and text, deleted after 12 months.</li>
+<li><strong>With a personal link (Pass):</strong> a cookie that ties your device to the link, plus time, device type, rough location, pages viewed and downloads, so I can see that my documents arrived. This is deleted 90 days after the link expires or is revoked. "Forget this device" removes the cookie at any time.</li>
+</ul>
+<h2>Sharing</h2>
+<p>Data is never sold or passed on. Emails are sent through the operator's mail provider.</p>
+<h2>Your rights</h2>
+<p>You can ask to see, correct or delete your data (Swiss FADP, GDPR). Just use the contact form{{if .Email}} or write to {{.Email}}{{end}}.</p>
+{{end}}
+{{end}}{{end}}

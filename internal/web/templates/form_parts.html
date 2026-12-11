@@ -1,0 +1,7 @@
+{{define "pow"}}
+<input type="hidden" name="pow" value="">
+<p class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
+<p class="pow-status small" data-checking="{{.T.f_checking}}" data-ready="{{.T.f_ready}}" aria-live="polite"></p>
+<noscript><p class="error">{{.T.f_needs_js}}</p></noscript>
+<script src="{{asset "pow.js"}}" defer></script>
+{{end}}

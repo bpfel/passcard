@@ -1,0 +1,6 @@
+{{define "title"}}{{.T.request_confirm}} · {{.Name}}{{end}}
+{{define "main"}}
+<h1>{{.T.request_confirm}}</h1>
+<p>{{printf .T.request_confirm_text .Body.Name}}</p>
+<form method="post" action="/r/{{.Body.Token}}"><button class="primary" type="submit">{{.T.request_confirm_btn}}</button></form>
+{{end}}

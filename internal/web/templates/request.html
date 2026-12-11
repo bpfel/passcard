@@ -1,0 +1,19 @@
+{{define "title"}}{{.T.request_title}} · {{.Name}}{{end}}
+{{define "main"}}
+<h1>{{.T.request_title}}</h1>
+{{if .Body.Holder}}<p class="notice">{{.T.full_for}} ✓</p>{{end}}
+<p>{{.T.request_intro}}</p>
+{{if .Body.Error}}<p class="error" role="alert">{{.Body.Error}}</p>{{end}}
+<form method="post" class="stack pow-form">
+  <fieldset><legend>{{.T.f_reason}}</legend>
+    {{range .Body.Reasons}}<label class="choice"><input type="radio" name="reason" value="{{.Key}}" required{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}
+  </fieldset>
+  <label>{{.T.f_name}} <input name="name" required maxlength="100" autocomplete="name" value="{{index .Body.Values "name"}}"></label>
+  <label>{{.T.f_company}} <input name="company" maxlength="100" autocomplete="organization" value="{{index .Body.Values "company"}}"></label>
+  <label>{{.T.f_email}} <input name="email" type="email" required maxlength="200" autocomplete="email" value="{{index .Body.Values "email"}}"></label>
+  <label>{{.T.f_message}} <textarea name="message" maxlength="1000" rows="3">{{index .Body.Values "message"}}</textarea></label>
+  {{template "pow" .}}
+  <button class="primary" type="submit">{{.T.f_send}}</button>
+</form>
+<p class="small"><a href="/{{.Lang}}/privacy">{{.T.privacy}}</a></p>
+{{end}}

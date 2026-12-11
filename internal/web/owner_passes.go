@@ -168,6 +168,14 @@ func (s *Server) ownerPass(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if r.URL.Query().Get("mail") == "failed" {
+		s.renderOwner(w, r, http.StatusOK, "owner_pass", p.DisplayLabel(), page, "Approved, but the email with the Pass could not be sent. Share the link below yourself.")
+		return
+	}
+	if p.Kind == store.KindRequest && r.URL.Query().Get("mail") == "sent" {
+		s.renderOwner(w, r, http.StatusOK, "owner_pass", p.DisplayLabel(), page, "", "Approved. The Pass was emailed.")
+		return
+	}
 	s.renderOwner(w, r, http.StatusOK, "owner_pass", p.DisplayLabel(), page)
 }
 
