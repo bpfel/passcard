@@ -1,0 +1,10 @@
+{{define "title"}}{{.T.achievements}} · {{.Name}}{{end}}
+{{define "main"}}{{with .Body}}
+<h1>{{$.T.achievements}}</h1>
+<p>{{.Title}} · {{.Done}}/{{len .Badges}}</p>
+<ul class="badges">
+{{range .Badges}}<li class="{{if .Done}}done{{else}}locked{{end}}"><strong>{{if .Done}}🏅 {{.Title}}{{else}}🔒 ???{{end}}</strong><br><span class="small">{{if .Done}}{{.Text}}{{else}}{{$.T.achievement_locked}}{{end}}</span></li>{{end}}
+</ul>
+<p><a class="button" href="{{.Back}}" rel="nofollow">{{$.T.game_back}}</a></p>
+<p class="small">{{$.T.achievements_note}}</p>
+{{end}}{{end}}

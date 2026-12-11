@@ -75,7 +75,7 @@ type notifier interface {
 
 // public and owner page templates, each parsed with its layout.
 var (
-	publicPages = []string{"card", "cv", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy", "game"}
+	publicPages = []string{"card", "cv", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy", "game", "achievements"}
 	fullPages   = map[string]string{"card_full": "card", "cv_full": "cv"}
 	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool", "owner_inbox", "owner_request", "owner_stats"}
 )

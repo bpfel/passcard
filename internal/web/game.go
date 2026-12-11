@@ -35,6 +35,7 @@ func (s *Server) gameRoutes(mux *http.ServeMux) {
 	for _, lang := range s.profile.Languages {
 		mux.HandleFunc("GET /"+lang+"/play", s.gameTitle(lang))
 		mux.HandleFunc("GET /"+lang+"/play/{scene}", s.gameScene(lang))
+		mux.HandleFunc("GET /"+lang+"/achievements", s.gameAchievements(lang))
 	}
 }
 
@@ -73,6 +74,66 @@ type gamePage struct {
 	Restart          string
 	Start            string
 	Intro            string
+	Unlocked         []badge // achievements unlocked by this very page
+	Achievements     string  // link to the achievements page, if any exist
+}
+
+type badge struct {
+	Title, Text string
+	Done        bool
+}
+
+// newlyUnlocked returns achievements that hold after but not before.
+func (s *Server) newlyUnlocked(lang string, before, after gameState) ([]badge, []string) {
+	g := s.profile.Game
+	var out []badge
+	var ids []string
+	for i := range g.Achievements {
+		a := &g.Achievements[i]
+		if g.Unlocked(a, after.Items, after.Endings) && !g.Unlocked(a, before.Items, before.Endings) {
+			out = append(out, badge{Title: a.Title.In(lang), Text: a.Text.In(lang), Done: true})
+			ids = append(ids, a.ID)
+		}
+	}
+	return out, ids
+}
+
+func (s *Server) achievementsLink(lang string, st gameState) string {
+	if len(s.profile.Game.Achievements) == 0 {
+		return ""
+	}
+	return "/" + lang + "/achievements?s=" + url.QueryEscape(st.String())
+}
+
+type achievementsPage struct {
+	Badges []badge
+	Done   int
+	Back   string
+	Title  string
+}
+
+func (s *Server) gameAchievements(lang string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		g := s.profile.Game
+		if len(g.Achievements) == 0 {
+			s.notFound(w, r, lang)
+			return
+		}
+		w.Header().Set("X-Robots-Tag", "noindex")
+		st := parseState(r.URL.Query().Get("s"))
+		st.Items &= 1<<len(g.Items) - 1
+		st.Endings &= 1<<len(g.Endings) - 1
+		page := achievementsPage{Back: "/" + lang + "/play?s=" + url.QueryEscape(st.String()), Title: g.Title.In(lang)}
+		for i := range g.Achievements {
+			a := &g.Achievements[i]
+			b := badge{Title: a.Title.In(lang), Text: a.Text.In(lang), Done: g.Unlocked(a, st.Items, st.Endings)}
+			if b.Done {
+				page.Done++
+			}
+			page.Badges = append(page.Badges, b)
+		}
+		s.render(w, r, http.StatusOK, "achievements", lang, "/achievements?s="+st.String(), page)
+	}
 }
 
 type endingSlot struct {
@@ -91,7 +152,8 @@ func (s *Server) gameTitle(lang string) http.HandlerFunc {
 		s.count(r, "game:title")
 		s.render(w, r, http.StatusOK, "game", lang, "/play", gamePage{
 			Title: g.Title.In(lang), Intro: g.Intro.In(lang),
-			Start: s.sceneURL(lang, g.Start, gameState{Items: st.Items, Endings: st.Endings}),
+			Start:        s.sceneURL(lang, g.Start, gameState{Items: st.Items, Endings: st.Endings}),
+			Achievements: s.achievementsLink(lang, st),
 		})
 	}
 }
@@ -109,6 +171,7 @@ func (s *Server) gameScene(lang string) http.HandlerFunc {
 		st.Items &= 1<<len(g.Items) - 1
 		st.Endings &= 1<<len(g.Endings) - 1
 		holder := s.holder(r)
+		before := st
 
 		page := gamePage{Title: sc.Title.In(lang), Text: sc.Text.In(lang), Restart: s.sceneURL(lang, g.Start, st)}
 		if sc.Art != "" {
@@ -121,6 +184,7 @@ func (s *Server) gameScene(lang string) http.HandlerFunc {
 				next.Items |= bit
 				page.Find = &gameLink{Text: f.Text.In(lang), Href: s.sceneURL(lang, sc.ID, next) + "&found=" + f.Item}
 			} else if r.URL.Query().Get("found") == f.Item {
+				before.Items &^= bit // the link that got here found it
 				page.FoundText = f.Found.In(lang)
 				if holder != nil {
 					s.record(r, holder, "game", "item:"+f.Item)
@@ -139,6 +203,15 @@ func (s *Server) gameScene(lang string) http.HandlerFunc {
 				}
 			}
 		}
+		var ids []string
+		page.Unlocked, ids = s.newlyUnlocked(lang, before, st)
+		for _, id := range ids {
+			s.count(r, "game:achievement:"+id)
+			if holder != nil {
+				s.record(r, holder, "game", "achievement:"+id)
+			}
+		}
+		page.Achievements = s.achievementsLink(lang, st)
 		for _, c := range sc.Choices {
 			page.Choices = append(page.Choices, gameLink{Text: c.Text.In(lang), Href: s.sceneURL(lang, c.To, st)})
 		}

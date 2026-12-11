@@ -236,3 +236,8 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .inventory { display: flex; align-items: center; gap: .4rem; margin-top: 1.5rem; padding-top: .6rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .inventory img { image-rendering: pixelated; }
 .inventory .slot { width: 32px; height: 32px; border: 1px dashed var(--line); border-radius: .3rem; display: inline-block; }
+.unlocked { border: 1px solid var(--accent); border-radius: .5rem; padding: .6rem .8rem; }
+.unlocked .small { color: var(--accent); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.badges { list-style: none; padding: 0; }
+.badges li { padding: .6rem 0; border-top: 1px solid var(--line); }
+.badges li.locked { color: var(--muted); }

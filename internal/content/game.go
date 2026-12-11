@@ -18,6 +18,8 @@ type Game struct {
 	Start  string  `yaml:"start"`
 	Items  []Item  `yaml:"items"`
 	Scenes []Scene `yaml:"scenes"`
+	// Achievements are cosmetic badges for what a player has done.
+	Achievements []Achievement `yaml:"achievements"`
 	// Art maps a name to a pixel grid (the avatar format), inline.
 	Art map[string]string `yaml:"art"`
 
@@ -56,6 +58,41 @@ type Find struct {
 type Choice struct {
 	Text Text   `yaml:"text"`
 	To   string `yaml:"to"`
+}
+
+// Achievement is unlocked when its condition holds. Exactly one of the
+// condition fields is set.
+type Achievement struct {
+	ID    string `yaml:"id"`
+	Title Text   `yaml:"title"`
+	Text  Text   `yaml:"text"`
+	// Item: this item was found. Items: "all".
+	Item  string `yaml:"item"`
+	Items string `yaml:"items"`
+	// Ending: this ending was reached. Endings: "all", or an ending kind
+	// ("dystopia") meaning every ending of that kind.
+	Ending  string `yaml:"ending"`
+	Endings string `yaml:"endings"`
+}
+
+// Unlocked reports whether a holds for the found items and seen endings.
+func (g *Game) Unlocked(a *Achievement, items, endings uint32) bool {
+	switch {
+	case a.Item != "":
+		return items&(1<<g.ItemIndex(a.Item)) != 0
+	case a.Items == "all":
+		return len(g.Items) > 0 && items == 1<<len(g.Items)-1
+	case a.Ending != "":
+		return endings&(1<<g.EndingIndex(a.Ending)) != 0
+	case a.Endings != "":
+		for i, e := range g.Endings {
+			if (a.Endings == "all" || a.Endings == e.Ending.Kind) && endings&(1<<i) == 0 {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // Ending marks a final scene. Kind is "true" (the real story), "fine" (a
@@ -200,6 +237,39 @@ func (g *Game) prepare(langs []string) error {
 			if g.ByID[c.To] == nil {
 				return fmt.Errorf("scene %q: choice leads to unknown scene %q", sc.ID, c.To)
 			}
+		}
+	}
+	ach := map[string]bool{}
+	for i := range g.Achievements {
+		a := &g.Achievements[i]
+		where := fmt.Sprintf("achievement %q", a.ID)
+		if !gameID.MatchString(a.ID) || ach[a.ID] {
+			return fmt.Errorf("achievements[%d]: id %q is invalid or repeated", i, a.ID)
+		}
+		ach[a.ID] = true
+		if err := text(where+" title", a.Title, true); err != nil {
+			return err
+		}
+		if err := text(where+" text", a.Text, true); err != nil {
+			return err
+		}
+		set := 0
+		for _, v := range []string{a.Item, a.Items, a.Ending, a.Endings} {
+			if v != "" {
+				set++
+			}
+		}
+		switch {
+		case set != 1:
+			return fmt.Errorf("%s: set exactly one of item, items, ending, endings", where)
+		case a.Item != "" && !items[a.Item]:
+			return fmt.Errorf("%s: unknown item %q", where, a.Item)
+		case a.Items != "" && a.Items != "all":
+			return fmt.Errorf("%s: items must be \"all\"", where)
+		case a.Ending != "" && (g.ByID[a.Ending] == nil || g.ByID[a.Ending].Ending == nil):
+			return fmt.Errorf("%s: %q is not an ending", where, a.Ending)
+		case a.Endings != "" && a.Endings != "all" && a.Endings != "true" && a.Endings != "fine" && a.Endings != "dystopia":
+			return fmt.Errorf("%s: endings is all, true, fine or dystopia", where)
 		}
 	}
 	// Every scene must be reachable, and every ending reachable from everywhere
