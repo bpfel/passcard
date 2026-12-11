@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{block "title" .}}{{.Name}}{{end}}</title>
+<meta name="description" content="{{block "description" .}}{{.Name}}{{end}}">
+<link rel="stylesheet" href="{{.CSS}}">
+{{if .HasAvatar}}<link rel="icon" href="/avatar.svg" type="image/svg+xml">{{end}}
+</head>
+<body class="page-{{.Page}}">
+<main>
+{{block "main" .}}{{end}}
+</main>
+<footer>
+  <nav aria-label="{{.T.language}}">
+    {{if eq .Page "cv"}}<a href="/{{.Lang}}/">{{.T.card}}</a>{{else if eq .Page "card"}}<a href="/{{.Lang}}/cv">{{.T.cv}}</a>{{else}}<a href="/{{.Lang}}/">{{.T.back}}</a>{{end}}
+    {{if .LangLinks}}<span class="langs">{{range .LangLinks}}{{if .Current}}<span aria-current="true">{{.Lang}}</span>{{else}}<a href="{{.Href}}" hreflang="{{.Lang}}" lang="{{.Lang}}">{{.Lang}}</a>{{end}} {{end}}</span>{{end}}
+  </nav>
+</footer>
+</body>
+</html>
