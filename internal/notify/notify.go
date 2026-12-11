@@ -110,6 +110,10 @@ func (n *Notifier) Push(ctx context.Context, p Payload) {
 // ForwardAlertDevices is the device count at which a Pass looks forwarded.
 const ForwardAlertDevices = 4
 
+// ReturnGap is how long an application Pass must have been quiet before a
+// new visit is worth a notification.
+const ReturnGap = 12 * time.Hour
+
 // PassOpened notifies on first use and when a Pass shows up on a 4th device.
 func (n *Notifier) PassOpened(ctx context.Context, v *store.Visit) {
 	url := fmt.Sprintf("/owner/passes/%d", v.Pass.ID)
@@ -118,7 +122,14 @@ func (n *Notifier) PassOpened(ctx context.Context, v *store.Visit) {
 		n.Push(ctx, Payload{Title: "Pass opened", Body: v.Pass.DisplayLabel() + " opened their Pass.", URL: url})
 	case v.NewDevice == ForwardAlertDevices:
 		n.Push(ctx, Payload{Title: "Pass on a 4th device", Body: v.Pass.DisplayLabel() + "'s Pass was forwarded, perhaps to colleagues.", URL: url})
+	case v.Pass.Kind == store.KindApplication && !v.PrevUsed.IsZero() && v.Pass.LastUsedAt.Sub(v.PrevUsed) >= ReturnGap:
+		n.PassReturned(ctx, v.Pass)
 	}
+}
+
+// PassReturned tells the Owner an application Pass is being looked at again.
+func (n *Notifier) PassReturned(ctx context.Context, p *store.Pass) {
+	n.Push(ctx, Payload{Title: "Application reopened", Body: p.DisplayLabel() + " is looking at your card again.", URL: fmt.Sprintf("/owner/passes/%d", p.ID)})
 }
 
 // RequestVerified tells the Owner about a new Access Request.

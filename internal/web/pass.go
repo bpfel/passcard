@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bpfel/passcard/internal/full"
+	"github.com/bpfel/passcard/internal/notify"
 	"github.com/bpfel/passcard/internal/public"
 	"github.com/bpfel/passcard/internal/store"
 )
@@ -31,8 +32,13 @@ func (s *Server) holder(r *http.Request) *store.Holder {
 }
 
 func (s *Server) record(r *http.Request, h *store.Holder, kind, detail string) {
-	if err := s.store.Record(r.Context(), h, kind, r.URL.Path, detail); err != nil {
+	if err := s.store.Record(r.Context(), h, kind, r.URL.Path, detail, s.geo.Place(clientIP(r))); err != nil {
 		s.log.Error("record", "err", err)
+	}
+	// An application Pass coming back after a while is worth knowing about.
+	if kind == "view" && h.Pass.Kind == store.KindApplication && !h.Pass.LastUsedAt.IsZero() &&
+		s.store.Now().Sub(h.Pass.LastUsedAt) >= notify.ReturnGap && s.notify != nil {
+		s.notify.PassReturned(r.Context(), h.Pass)
 	}
 }
 
@@ -43,6 +49,13 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer") // never leak the token onwards
 	if !s.passRate.allow("open:" + clientIP(r)) {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
+	// Link previews (chat apps, mail scanners that say so) see the public
+	// card and change nothing: they must not use up a Pass or count as a device.
+	if isBot(r.UserAgent()) {
+		s.count(r, "bot:pass")
+		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
 		return
 	}
 	p, err := s.store.PassByToken(r.Context(), r.PathValue("token"))
@@ -59,7 +72,7 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
 		return
 	}
-	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent())
+	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -72,6 +85,7 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 // onPassOpened is where later steps notify the Owner.
 func (s *Server) onPassOpened(r *http.Request, v *store.Visit) {
 	s.log.Info("pass opened", "pass", v.Pass.ID, "first_use", v.FirstUse, "devices", v.NewDevice)
+	s.count(r, "pass:open")
 	if s.notify != nil {
 		s.notify.PassOpened(r.Context(), v)
 	}

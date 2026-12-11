@@ -11,7 +11,9 @@ A self-hosted digital business card with tiered access.
 - **Spam protection without third parties**: a proof-of-work check in the browser (about a second, no cookies), a honeypot field and rate limits.
 - **Push notifications** to the Owner app (new requests, messages, first Pass openings, a Pass on a 4th device) and an email reminder for requests waiting more than 48 hours.
 - **Retention**: unconfirmed requests go after a day, declined or ignored ones after 90 days, Messages after 12 months.
-- *Coming:* analytics and a small game.
+- **Stats** in the Owner app: daily page views (Public and Full), pages, languages, referring sites, the Access Request funnel, and a feed of Pass activity. Counters are cookieless daily totals with no IP or visitor id. Bots and link previews are counted apart, and they never use up a Pass.
+- **Pass logs** record time, device and, optionally, a rough place from a local GeoIP database. They are deleted 90 days after the Pass is revoked or expires. You get a push when an *application* Pass is looked at again after 12 quiet hours.
+- *Coming:* a small game.
 
 Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript; the Owner app runs only its own.
 
@@ -50,6 +52,7 @@ One installation serves one person. There are no accounts or multi-tenancy.
 | `PASSCARD_LISTEN` | `:8080` | Listen address. |
 | `PASSCARD_SMTP_HOST`, `_PORT`, `_USER`, `_PASS`, `_FROM` | port `587` | Outgoing mail (STARTTLS required). Without it, Access Requests are refused. |
 | `PASSCARD_OWNER_EMAIL` | | Where reminders about waiting requests go. Empty: no reminders. |
+| `PASSCARD_GEOIP_DB` | | Optional MaxMind-format database (GeoLite2 or DB-IP Lite, city or country) for rough places in Pass logs. Looked up locally only. |
 | `PASSCARD_DEV` | | `1` logs mail instead of sending it when no SMTP server is set. |
 
 ## Owner sign-in

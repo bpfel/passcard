@@ -1,0 +1,21 @@
+{{define "main"}}{{with .Body}}
+<p>Last {{.Days}} days: <strong>{{.Total}}</strong> page views, {{.Full}} of them with a Pass. {{.Bots}} bot requests not counted.</p>
+{{.Chart}}
+<p class="small legend"><span class="key pub"></span> Public <span class="key full"></span> Full</p>
+
+<h2>Pass activity</h2>
+{{if .Activity}}<table class="list"><tbody>{{range .Activity}}
+<tr><td class="small">{{.When}}</td><td><a href="/owner/passes/{{.PassID}}">{{.Label}}</a><br><span class="small">{{.What}}{{if .Place}} · {{.Place}}{{end}}</span></td></tr>
+{{end}}</tbody></table>{{else}}<p class="small">No Pass activity yet.</p>{{end}}
+
+<h2>Pages</h2>
+{{template "bars" .Pages}}
+<h2>Languages</h2>
+{{template "bars" .Langs}}
+<h2>Referrers</h2>
+{{if .Referrers}}{{template "bars" .Referrers}}{{else}}<p class="small">None yet: most visits come from QR codes and direct links.</p>{{end}}
+<h2>Access Requests</h2>
+<table class="list"><tbody>{{range .Funnel}}<tr><td>{{.Label}}</td><td class="num">{{.N}}</td></tr>{{end}}</tbody></table>
+<p class="small">Counts are daily totals without cookies, IP addresses or visitor ids, kept forever. Pass logs are per person and deleted 90 days after a Pass ends.</p>
+{{end}}{{end}}
+{{define "bars"}}<table class="list bars"><tbody>{{range .}}<tr><td>{{.Label}}</td><td class="num">{{.N}}</td><td class="bar"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="{{.Pct}}" height="6"/></svg></td></tr>{{end}}</tbody></table>{{end}}
