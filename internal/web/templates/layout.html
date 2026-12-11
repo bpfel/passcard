@@ -17,6 +17,8 @@
 <footer>
   <nav aria-label="{{.T.language}}">
     {{if eq .Page "cv"}}<a href="/{{.Lang}}/">{{.T.card}}</a>{{else if eq .Page "card"}}<a href="/{{.Lang}}/cv">{{.T.cv}}</a>{{else}}<a href="/{{.Lang}}/">{{.T.back}}</a>{{end}}
+    <a href="/{{.Lang}}/privacy">{{.T.privacy}}</a>
+    <a href="/{{.Lang}}/contact">{{.T.contact}}</a>
     {{if .LangLinks}}<span class="langs">{{range .LangLinks}}{{if .Current}}<span aria-current="true">{{.Lang}}</span>{{else}}<a href="{{.Href}}" hreflang="{{.Lang}}" lang="{{.Lang}}">{{.Lang}}</a>{{end}} {{end}}</span>{{end}}
   </nav>
 </footer>
