@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>{{block "title" .}}{{.Name}}{{end}}</title>
 <meta name="description" content="{{block "description" .}}{{.Name}}{{end}}">
-<link rel="stylesheet" href="{{.CSS}}">
+<link rel="stylesheet" href="{{asset "style.css"}}">
 {{if .HasAvatar}}<link rel="icon" href="/avatar.svg" type="image/svg+xml">{{end}}
 </head>
 <body class="page-{{.Page}}">

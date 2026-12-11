@@ -1,0 +1,5 @@
+{{define "main"}}
+<p><strong>Write these down or print them now.</strong> They are shown only once. Each one lets you add a new passkey if you lose your devices.</p>
+<ol class="codes">{{range .Body}}<li><code>{{.}}</code></li>{{end}}</ol>
+<p><a class="button primary" href="/owner/">I have saved them</a></p>
+{{end}}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#c71c49">
+<meta name="robots" content="noindex, nofollow">
+<title>{{.Title}} · Owner</title>
+<link rel="stylesheet" href="{{asset "style.css"}}">
+<link rel="manifest" href="/owner/manifest.webmanifest">
+<link rel="icon" href="/owner/icon-192.png" type="image/png">
+<script src="{{asset "owner.js"}}" defer></script>
+</head>
+<body class="owner">
+{{if .SignedIn}}
+<nav class="owner-nav">
+  <a href="/owner/">Home</a>
+  <a href="/owner/share" data-last-share>Share</a>
+  {{block "nav" .}}{{end}}
+  <a href="/owner/passkeys">Passkeys</a>
+</nav>
+{{end}}
+<main>
+<h1>{{.Title}}</h1>
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+<p class="error js-error" role="alert" hidden></p>
+<p class="offline-note" hidden>Offline: showing the saved copy.</p>
+{{block "main" .}}{{end}}
+</main>
+</body>
+</html>
