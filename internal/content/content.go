@@ -46,6 +46,10 @@ type Profile struct {
 	AvatarGrid *pixel.Grid `yaml:"-"`
 	// CVPDFBytes holds the CV PDF, read at load time.
 	CVPDFBytes []byte `yaml:"-"`
+	// GameFile names an optional game.yaml in the content directory.
+	GameFile string `yaml:"game"`
+	// Game is the loaded game, or nil.
+	Game *Game `yaml:"-"`
 }
 
 // Contact holds the Owner's contact details.
@@ -170,6 +174,13 @@ func Load(dir string) (*Profile, error) {
 		if p.CVPDFName == "" {
 			p.CVPDFName = "CV.pdf"
 		}
+	}
+	if p.GameFile != "" {
+		g, err := loadGame(dir, p.GameFile, p.Languages)
+		if err != nil {
+			return nil, fmt.Errorf("game: %w", err)
+		}
+		p.Game = g
 	}
 	return &p, nil
 }

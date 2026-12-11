@@ -19,6 +19,7 @@
   <p class="more"><a href="/{{$.Lang}}/cv">{{$.T.full_cv}} →</a></p>
 </section>
 {{end}}
+{{if $.Game}}<p class="play"><a href="/{{$.Lang}}/play">▶ {{$.Game}}</a></p>{{end}}
 {{if .Spoken}}
 <section aria-labelledby="h-langs">
   <h2 id="h-langs">{{$.T.languages}}</h2>

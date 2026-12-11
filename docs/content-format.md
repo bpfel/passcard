@@ -82,3 +82,37 @@ contact:
 Public pages are built from a projection that has no field for Full-only data
 (`internal/public`). The test suite renders every Public page from the example
 content, which plants `FULL-ONLY` markers, and fails if one shows up.
+
+## Game
+
+`game: game.yaml` in the profile turns on a short branching story at `/{lang}/play`. It is linked from the card. It runs without JavaScript or cookies: progress (found items, endings seen) travels in the `?s=` parameter of each link. For Pass holders, endings and found items are also logged.
+
+```yaml
+title: { en: Be Jane for a minute, de: Eine Minute Jane sein }
+intro: { en: …, de: … }            # optional, on the title page
+start: desk                        # first scene
+items:                             # hidden things to find (max 30)
+  - { id: mug, name: { en: Coffee mug, de: Kaffeetasse }, art: mug }
+scenes:
+  - id: desk
+    art: desk                      # optional picture
+    title: { en: Monday, de: Montag }   # optional
+    text: { en: …, de: … }
+    find:                          # optional: an easy-to-miss link that finds an item
+      item: mug
+      text: { en: Something warm sits behind the monitor., de: … }
+      found: { en: A coffee mug. Still warm., de: … }
+    choices:
+      - { text: { en: Write the filter, de: … }, to: filter }
+  - id: filter
+    text: { en: …, de: … }
+    ending: { kind: "true", title: { en: Calm machines, de: … } }   # true | fine | dystopia
+art:                               # pixel grids in the avatar format, inline
+  mug: |
+    palette:
+    W #f4f1ea
+    grid:
+    .WW.
+```
+
+Loading checks that every choice leads to a scene, every scene can be reached, and every scene either has choices or is an ending (at most 30 endings). Wide scenes (for example 80×50) look best. Grids scale without smoothing.

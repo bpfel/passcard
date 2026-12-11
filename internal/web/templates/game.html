@@ -1,0 +1,29 @@
+{{define "title"}}{{.Game}} · {{.Name}}{{end}}
+{{define "description"}}{{.Game}}{{end}}
+{{define "main"}}{{with .Body}}
+<div class="game">
+{{if .Start}}
+  <h1>{{.Title}}</h1>
+  {{if .Intro}}<p class="game-text">{{.Intro}}</p>{{end}}
+  <p><a class="button primary" href="{{.Start}}">{{$.T.game_start}}</a></p>
+{{else}}
+  {{if .Art}}<img class="scene" src="{{.Art}}" alt="" width="640" height="400">{{end}}
+  {{if .Ending}}<p class="ending-kind {{.Ending.Kind}}">{{index $.T (printf "ending_%s" .Ending.Kind)}}</p><h1>{{.EndingTitle}}</h1>
+  {{else if .Title}}<h1>{{.Title}}</h1>{{end}}
+  <p class="game-text">{{.Text}}</p>
+  {{if .FoundText}}<p class="found" role="status">✦ {{.FoundText}}</p>{{end}}
+  {{with .Find}}<p class="find"><a href="{{.Href}}" rel="nofollow">{{.Text}}</a></p>{{end}}
+  {{if .Choices}}<ul class="choices">{{range .Choices}}<li><a href="{{.Href}}" rel="nofollow">{{.Text}}</a></li>{{end}}</ul>{{end}}
+  {{if .Ending}}
+  <p class="endings">{{$.T.game_endings}}: {{.EndingsSeen}}/{{.EndingsTotal}}
+    <span class="ending-dots">{{range .EndingKinds}}<span class="dot {{.Kind}}{{if .Seen}} seen{{end}}" title="{{if .Seen}}{{.Title}}{{else}}?{{end}}"></span>{{end}}</span></p>
+  <p><a class="button" href="{{.Restart}}" rel="nofollow">{{$.T.game_again}}</a> <a href="/{{$.Lang}}/">{{$.T.game_to_card}}</a></p>
+  {{if eq .Ending.Kind "true"}}{{if not $.Holder}}<p class="small"><a href="/{{$.Lang}}/request">{{$.T.request_access}} →</a></p>{{end}}{{end}}
+  {{end}}
+  <div class="inventory" aria-label="{{$.T.game_items}}">
+    <span class="small">{{$.T.game_items}} {{.ItemsFound}}/{{len .Inventory}}</span>
+    {{range .Inventory}}{{if .Found}}<img src="{{.Art}}" alt="{{.Name}}" title="{{.Name}}" width="32" height="32">{{else}}<span class="slot" title="?"></span>{{end}}{{end}}
+  </div>
+{{end}}
+</div>
+{{end}}{{end}}
