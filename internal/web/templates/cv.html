@@ -16,7 +16,7 @@
   {{range .Entries}}
     <li>
       <p class="when">{{.Period}}</p>
-      <h3>{{.Title}}</h3>
+      <h3>{{if .URL}}<a href="{{.URL}}" rel="noopener">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>
       {{if or .Org .Place}}<p class="org">{{.Org}}{{if and .Org .Place}}, {{end}}{{.Place}}</p>{{end}}
       {{if .Summary}}<p class="summary">{{.Summary}}</p>{{end}}
       {{block "details" .}}{{end}}

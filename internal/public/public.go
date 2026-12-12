@@ -46,6 +46,7 @@ type Entry struct {
 	Place   string
 	Period  string
 	Summary string
+	URL     string
 }
 
 // Spoken is a Public spoken language.
@@ -100,6 +101,7 @@ func entry(e content.Entry, lang string) Entry {
 		Place:   e.Place.In(lang),
 		Period:  Period(e.From, e.To, lang),
 		Summary: e.Summary.In(lang),
+		URL:     e.URL,
 	}
 }
 

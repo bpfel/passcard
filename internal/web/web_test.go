@@ -186,3 +186,11 @@ func TestOnlyGet(t *testing.T) {
 		t.Errorf("POST /en/ should not succeed, got %d", rec.Code)
 	}
 }
+
+func TestCVEntryLink(t *testing.T) {
+	h := newTestServer(t)
+	body := get(t, h, "/en/cv").Body.String()
+	if !strings.Contains(body, `<a href="https://example.org/pump-simulator" rel="noopener">Pump simulator</a>`) {
+		t.Error("CV entry url not linked")
+	}
+}

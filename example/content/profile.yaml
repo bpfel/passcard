@@ -61,6 +61,16 @@ cv:
         to: 2019
         highlight: true
 
+  - title: { en: Projects, de: Projekte }
+    entries:
+      - title: { en: Pump simulator, de: Pumpensimulator }
+        org: Open source
+        url: https://example.org/pump-simulator   # optional: the title becomes a link
+        from: 2025-03
+        summary:
+          en: A small simulator for testing pump controllers.
+          de: Ein kleiner Simulator zum Testen von Pumpenreglern.
+
 # Never shown on Public pages. Feeds the Full tier and the Owner's Contact Cards.
 contact:
   given_name: Jane

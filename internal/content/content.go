@@ -132,6 +132,7 @@ type Section struct {
 type Entry struct {
 	Title   Text       `yaml:"title"`
 	Org     string     `yaml:"org"`
+	URL     string     `yaml:"url"` // optional https link, e.g. to a project
 	Place   Text       `yaml:"place"`
 	From    YearMonth  `yaml:"from"`
 	To      *YearMonth `yaml:"to"` // nil means ongoing
@@ -287,6 +288,11 @@ func (p *Profile) validate() error {
 			}
 			if e.From.IsZero() {
 				add("%s.from: required", where)
+			}
+			if e.URL != "" {
+				if u, err := url.Parse(e.URL); err != nil || u.Scheme != "https" || u.Host == "" {
+					add("%s.url: must be an absolute https URL, got %q", where, e.URL)
+				}
 			}
 			if e.To != nil && e.To.Before(e.From) {
 				add("%s.to: is before from", where)
