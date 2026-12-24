@@ -1,0 +1,31 @@
+{{define "main"}}{{with .Body}}
+<p><span class="status {{.Pass.Status}}">{{.Pass.Status}}</span> · {{.Pass.Kind}} · created {{.Pass.Created}}{{if .Expires}} · expires {{.Expires}}{{end}}</p>
+{{if .Active}}
+<div class="qr">{{.QR}}</div>
+<p class="center"><input class="mono copy" readonly value="{{.URL}}" aria-label="Pass link"></p>
+<p class="center"><button type="button" data-share-url="{{.URL}}" data-share-title="{{.Pass.Label}}">Share link…</button></p>
+{{end}}
+<h2>Devices ({{len .Devices}})</h2>
+{{if .Devices}}<table class="list"><tbody>{{range .Devices}}<tr><td>#{{.N}}</td><td>{{.Agent}}</td><td class="small">since {{.First}}<br>last {{.Last}}</td></tr>{{end}}</tbody></table>
+{{else}}<p class="small">Not opened yet.</p>{{end}}
+<h2>Log</h2>
+{{if .Events}}<table class="list"><tbody>{{range .Events}}<tr><td class="small">{{.When}}</td><td>{{.What}}</td><td class="small">{{if .Device}}#{{.Device}}{{end}}</td></tr>{{end}}</tbody></table>
+{{else}}<p class="small">Nothing yet.</p>{{end}}
+<h2>Edit</h2>
+<form method="post" action="/owner/passes/{{.Pass.ID}}" class="stack">
+  <label>Label <input name="label" value="{{.Raw.Label}}" maxlength="120"{{if .Pooled}} placeholder="Who did you give it to?"{{end}}></label>
+  <label>Note <textarea name="note" rows="2" maxlength="500">{{.Note}}</textarea></label>
+  <label>Expiry
+    <select name="expires">
+      <option value="keep" selected>Keep{{if .Expires}} ({{.Expires}}){{else}} (never){{end}}</option>
+      <option value="never">Never</option><option value="30d">In 30 days</option><option value="90d">In 90 days</option><option value="1y">In a year</option>
+    </select>
+  </label>
+  <button>Save</button>
+</form>
+{{if .Active}}
+<form method="post" action="/owner/passes/{{.Pass.ID}}/revoke" class="revoke">
+  <button class="danger">Revoke this Pass now</button> <span class="small">Ends Full access on every device. Cannot be undone.</span>
+</form>
+{{end}}
+{{end}}{{end}}

@@ -1,0 +1,332 @@
+package web
+
+import (
+	"errors"
+	"html/template"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/bpfel/passcard/internal/share"
+	"github.com/bpfel/passcard/internal/store"
+)
+
+func (s *Server) passRoutes(mux *http.ServeMux, authed func(http.HandlerFunc) http.Handler) {
+	mux.Handle("GET /owner/passes", authed(s.ownerPasses))
+	mux.Handle("GET /owner/passes/new", authed(s.ownerPassNew))
+	mux.Handle("POST /owner/passes", authed(s.ownerPassCreate))
+	mux.Handle("GET /owner/passes/{id}", authed(s.ownerPass))
+	mux.Handle("POST /owner/passes/{id}", authed(s.ownerPassUpdate))
+	mux.Handle("POST /owner/passes/{id}/revoke", authed(s.ownerPassRevoke))
+	mux.Handle("GET /owner/share/pool", authed(s.ownerPool))
+}
+
+func (s *Server) passURL(p *store.Pass) string { return s.cfg.Origin() + "/p/" + p.Token }
+
+var kindNames = map[string]string{
+	store.KindManual:      "Manual",
+	store.KindInPerson:    "In person",
+	store.KindApplication: "Application",
+	store.KindRequest:     "Access Request",
+	store.KindPool:        "Pool (not handed out)",
+}
+
+type passRow struct {
+	ID                                     int64
+	Label, Kind, Status, Created, LastUsed string
+	Devices                                int
+}
+
+func (s *Server) row(p *store.Pass) passRow {
+	r := passRow{ID: p.ID, Label: p.DisplayLabel(), Kind: kindNames[p.Kind], Status: p.Status(s.store.Now()),
+		Created: p.CreatedAt.Format("2 Jan 2006"), Devices: p.Devices}
+	if !p.LastUsedAt.IsZero() && !p.FirstUsedAt.IsZero() {
+		r.LastUsed = ago(s.store.Now(), p.LastUsedAt)
+	}
+	return r
+}
+
+func (s *Server) ownerPasses(w http.ResponseWriter, r *http.Request) {
+	passes, err := s.store.Passes(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	var rows []passRow
+	for _, p := range passes {
+		rows = append(rows, s.row(p))
+	}
+	s.renderOwner(w, r, http.StatusOK, "owner_passes", "Passes", rows)
+}
+
+func (s *Server) ownerPassNew(w http.ResponseWriter, r *http.Request) {
+	kind := r.URL.Query().Get("kind")
+	if _, ok := kindNames[kind]; !ok || kind == store.KindPool || kind == store.KindRequest {
+		kind = store.KindManual
+	}
+	s.renderOwner(w, r, http.StatusOK, "owner_pass_new", "New Pass", map[string]string{"Kind": kind})
+}
+
+// parseExpiry reads the expiry choice of the Pass forms.
+func (s *Server) parseExpiry(r *http.Request) (time.Time, error) {
+	now := s.store.Now()
+	switch v := r.PostFormValue("expires"); v {
+	case "", "never":
+		return time.Time{}, nil
+	case "30d":
+		return now.Add(30 * 24 * time.Hour), nil
+	case "90d":
+		return now.Add(90 * 24 * time.Hour), nil
+	case "1y":
+		return now.AddDate(1, 0, 0), nil
+	case "keep":
+		return time.Time{}, errKeep
+	default:
+		t, err := time.ParseInLocation("2006-01-02", v, time.Local)
+		if err != nil {
+			return time.Time{}, errors.New("expiry: pick a date")
+		}
+		return t.Add(24*time.Hour - time.Second), nil
+	}
+}
+
+var errKeep = errors.New("keep")
+
+func (s *Server) ownerPassCreate(w http.ResponseWriter, r *http.Request) {
+	label := strings.TrimSpace(r.PostFormValue("label"))
+	kind := r.PostFormValue("kind")
+	if _, ok := kindNames[kind]; !ok || kind == store.KindPool || kind == store.KindRequest {
+		kind = store.KindManual
+	}
+	if label == "" {
+		s.renderOwner(w, r, http.StatusBadRequest, "owner_pass_new", "New Pass", map[string]string{"Kind": kind}, "Give the Pass a label, so you know whose it is.")
+		return
+	}
+	exp, err := s.parseExpiry(r)
+	if err != nil {
+		s.renderOwner(w, r, http.StatusBadRequest, "owner_pass_new", "New Pass", map[string]string{"Kind": kind}, err.Error())
+		return
+	}
+	p, err := s.store.NewPass(r.Context(), label, kind, r.PostFormValue("note"), exp)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/owner/passes/"+strconv.FormatInt(p.ID, 10), http.StatusSeeOther)
+}
+
+func (s *Server) passFromPath(w http.ResponseWriter, r *http.Request) *store.Pass {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return nil
+	}
+	p, err := s.store.Pass(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		http.NotFound(w, r)
+		return nil
+	}
+	if err != nil {
+		s.fail(w, err)
+		return nil
+	}
+	return p
+}
+
+type passPage struct {
+	Pass      passRow
+	Note      string
+	Raw       *store.Pass
+	URL       string
+	QR        template.HTML
+	Expires   string
+	ExpiryISO string
+	Devices   []deviceRow
+	Events    []eventRow
+	Active    bool
+	Pooled    bool
+}
+
+type deviceRow struct {
+	N                  int
+	Agent, First, Last string
+}
+
+type eventRow struct {
+	When, What string
+	Device     int
+}
+
+func (s *Server) ownerPass(w http.ResponseWriter, r *http.Request) {
+	p := s.passFromPath(w, r)
+	if p == nil {
+		return
+	}
+	page, err := s.passPage(r, p)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.renderOwner(w, r, http.StatusOK, "owner_pass", p.DisplayLabel(), page)
+}
+
+func (s *Server) passPage(r *http.Request, p *store.Pass) (*passPage, error) {
+	qr, err := share.QRSVG(s.passURL(p))
+	if err != nil {
+		return nil, err
+	}
+	page := &passPage{Pass: s.row(p), Note: p.Note, Raw: p, URL: s.passURL(p), QR: template.HTML(qr),
+		Active: p.Valid(s.store.Now()), Pooled: p.Kind == store.KindPool}
+	if !p.ExpiresAt.IsZero() {
+		page.Expires = p.ExpiresAt.Format("2 Jan 2006")
+		page.ExpiryISO = p.ExpiresAt.Format("2006-01-02")
+	}
+	devices, err := s.store.PassDevices(r.Context(), p.ID)
+	if err != nil {
+		return nil, err
+	}
+	num := map[int64]int{}
+	for i, d := range devices {
+		num[d.ID] = i + 1
+		page.Devices = append(page.Devices, deviceRow{N: i + 1, Agent: describeAgent(d.UserAgent),
+			First: d.FirstSeen.Format("2 Jan 2006 15:04"), Last: ago(s.store.Now(), d.LastSeen)})
+	}
+	events, err := s.store.PassEvents(r.Context(), p.ID, 200)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range events {
+		page.Events = append(page.Events, eventRow{When: e.At.Format("2 Jan 15:04"), What: describeEvent(e), Device: num[e.DeviceID]})
+	}
+	return page, nil
+}
+
+func (s *Server) ownerPassUpdate(w http.ResponseWriter, r *http.Request) {
+	p := s.passFromPath(w, r)
+	if p == nil {
+		return
+	}
+	exp, err := s.parseExpiry(r)
+	if errors.Is(err, errKeep) {
+		exp, err = p.ExpiresAt, nil
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := s.store.UpdatePass(r.Context(), p.ID, r.PostFormValue("label"), r.PostFormValue("note"), exp); err != nil {
+		s.fail(w, err)
+		return
+	}
+	back := "/owner/passes/" + strconv.FormatInt(p.ID, 10)
+	if next := r.PostFormValue("next"); strings.HasPrefix(next, "/owner/") && !strings.HasPrefix(next, "//") {
+		back = next
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
+}
+
+func (s *Server) ownerPassRevoke(w http.ResponseWriter, r *http.Request) {
+	p := s.passFromPath(w, r)
+	if p == nil {
+		return
+	}
+	if err := s.store.RevokePass(r.Context(), p.ID); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/owner/passes/"+strconv.FormatInt(p.ID, 10), http.StatusSeeOther)
+}
+
+type poolEntry struct {
+	ID  int64
+	N   int
+	QR  template.HTML
+	URL string
+}
+
+func (s *Server) ownerPool(w http.ResponseWriter, r *http.Request) {
+	pool, err := s.store.FillPool(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	var entries []poolEntry
+	for i, p := range pool {
+		qr, err := share.QRSVG(s.passURL(p))
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		entries = append(entries, poolEntry{ID: p.ID, N: i + 1, QR: template.HTML(qr), URL: s.passURL(p)})
+	}
+	s.renderOwner(w, r, http.StatusOK, "owner_pool", "Offline Passes", entries)
+}
+
+// describeAgent turns a User-Agent into "Chrome on Android" and the like.
+func describeAgent(ua string) string {
+	os := "unknown OS"
+	for _, c := range []struct{ needle, name string }{
+		{"Android", "Android"}, {"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Mac OS X", "macOS"},
+		{"Windows", "Windows"}, {"CrOS", "ChromeOS"}, {"Linux", "Linux"},
+	} {
+		if strings.Contains(ua, c.needle) {
+			os = c.name
+			break
+		}
+	}
+	browser := "browser"
+	for _, c := range []struct{ needle, name string }{
+		{"Edg/", "Edge"}, {"OPR/", "Opera"}, {"SamsungBrowser", "Samsung Internet"}, {"Firefox/", "Firefox"},
+		{"Chrome/", "Chrome"}, {"Safari/", "Safari"},
+	} {
+		if strings.Contains(ua, c.needle) {
+			browser = c.name
+			break
+		}
+	}
+	if strings.Contains(strings.ToLower(ua), "bot") || strings.Contains(ua, "Slackbot") || strings.Contains(ua, "LinkedInBot") {
+		return "Link preview bot (" + truncateStr(ua, 40) + ")"
+	}
+	return browser + " on " + os
+}
+
+func describeEvent(e store.Event) string {
+	switch e.Kind {
+	case "open":
+		return "Opened the Pass link"
+	case "view":
+		if strings.HasSuffix(e.Path, "/cv") {
+			return "Read the CV"
+		}
+		return "Viewed the card"
+	case "download":
+		return "Downloaded the CV PDF"
+	}
+	if e.Detail != "" {
+		return e.Kind + ": " + e.Detail
+	}
+	return e.Kind
+}
+
+func ago(now, t time.Time) string {
+	d := now.Sub(t)
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return strconv.Itoa(int(d.Minutes())) + " min ago"
+	case d < 24*time.Hour:
+		return strconv.Itoa(int(d.Hours())) + " h ago"
+	case d < 14*24*time.Hour:
+		return strconv.Itoa(int(d.Hours()/24)) + " days ago"
+	}
+	return t.Format("2 Jan 2006")
+}
+
+func truncateStr(s string, n int) string {
+	if len(s) > n {
+		return s[:n] + "…"
+	}
+	return s
+}

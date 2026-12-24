@@ -78,8 +78,11 @@ func TestPagesRender(t *testing.T) {
 func TestPublicNeverShowsFullOnly(t *testing.T) {
 	h := newTestServer(t)
 	for _, path := range append(publicPaths, "/nope", "/xx/") {
-		if body := get(t, h, path).Body.String(); strings.Contains(body, "FULL-ONLY") {
-			t.Errorf("%s leaks Full-only content", path)
+		body := get(t, h, path).Body.String()
+		for _, secret := range []string{"FULL-ONLY", "jane@example.org", "79 000 00 00", "/cv.pdf", "Example Street"} {
+			if strings.Contains(body, secret) {
+				t.Errorf("%s leaks Full-only content %q", path, secret)
+			}
 		}
 	}
 }

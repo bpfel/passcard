@@ -1,0 +1,15 @@
+{{define "main"}}
+<p class="small">Show one of these when you have no reception. A Pass leaves the pool when it is first opened and then lasts 30 days. Label it here afterwards.</p>
+{{range .Body}}
+<section class="pool-pass">
+  <h2>Offline Pass #{{.N}}</h2>
+  <div class="qr">{{.QR}}</div>
+  <form method="post" action="/owner/passes/{{.ID}}" class="inline">
+    <input type="hidden" name="expires" value="keep">
+    <input type="hidden" name="next" value="/owner/share/pool">
+    <input name="label" placeholder="Given to… (label)" maxlength="120" required>
+    <button>Label</button>
+  </form>
+</section>
+{{end}}
+{{end}}

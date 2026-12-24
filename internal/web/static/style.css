@@ -154,3 +154,26 @@ label input, label textarea, label select { margin-top: .25rem; color: var(--fg)
 .list th { text-align: left; font: 600 .7rem var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .list td, .list th { padding: .5rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .owner h2 { margin-top: 1.75rem; }
+
+/* ---- Full tier ---- */
+.full-banner {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem;
+  font: .8rem var(--mono); color: var(--muted);
+  border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; margin: -2rem 0 2rem;
+}
+.full-banner strong { color: var(--fg); }
+.full-banner button { font-size: .8rem; }
+.contact { list-style: none; padding: 0; margin: 1.25rem 0 0; font-size: 1.05rem; }
+.contact li { padding: .15rem 0; }
+.contact .work { font-size: .95rem; color: var(--muted); }
+.details { margin: .4rem 0 0; padding-left: 1.1rem; color: var(--fg); font-size: .95rem; }
+.details li { margin: .15rem 0; }
+.status { font: 600 .75rem var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.status.active { color: #2e8b57; }
+.status.unused { color: var(--muted); }
+.status.revoked, .status.expired { color: var(--accent); }
+input.copy { text-align: center; font-size: .8rem; }
+form.inline { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .75rem; }
+form.inline input { flex: 1 1 10rem; width: auto; }
+.pool-pass { margin-bottom: 2rem; }
+.revoke { margin-top: 2rem; }

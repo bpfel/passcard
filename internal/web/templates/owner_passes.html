@@ -1,0 +1,14 @@
+{{define "main"}}
+<p><a class="button primary" href="/owner/passes/new">New Pass</a> <a class="button" href="/owner/passes/new?kind=application">For an application</a></p>
+{{if .Body}}
+<table class="list">
+  <thead><tr><th>Pass</th><th>Status</th><th>Devices</th><th>Last used</th></tr></thead>
+  <tbody>
+  {{range .Body}}
+    <tr><td><a href="/owner/passes/{{.ID}}">{{.Label}}</a><br><span class="small">{{.Kind}} · {{.Created}}</span></td>
+    <td><span class="status {{.Status}}">{{.Status}}</span></td><td>{{.Devices}}</td><td>{{or .LastUsed "–"}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}<p class="small">No Passes yet.</p>{{end}}
+{{end}}
