@@ -43,6 +43,8 @@ error names the field.
 | `links[]` | `{label, url}` | `url` must be absolute `https://`. |
 | `spoken_languages[]` | `{name: Text, level: Text}` | |
 | `cv[]` | section | `{title: Text, entries: [...]}` |
+| `cv_pdf` | file name | Optional. A PDF in the content directory, downloadable by Pass holders only. |
+| `cv_pdf_name` | string | File name for the download (default `CV.pdf`). |
 
 ### CV entries
 

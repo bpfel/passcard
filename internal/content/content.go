@@ -35,11 +35,17 @@ type Profile struct {
 	CV        []Section `yaml:"cv"`
 	// Contact is never shown on Public pages: it feeds Full and Contact Cards.
 	Contact Contact `yaml:"contact"`
+	// CVPDF is a file in the content directory, offered for download in Full.
+	CVPDF string `yaml:"cv_pdf"`
+	// CVPDFName is the download's file name (default "CV.pdf").
+	CVPDFName string `yaml:"cv_pdf_name"`
 
 	// AvatarSVG holds the avatar as SVG, read or rendered at load time.
 	AvatarSVG []byte `yaml:"-"`
 	// AvatarGrid is set when the avatar is a pixel grid (needed for app icons).
 	AvatarGrid *pixel.Grid `yaml:"-"`
+	// CVPDFBytes holds the CV PDF, read at load time.
+	CVPDFBytes []byte `yaml:"-"`
 }
 
 // Contact holds the Owner's contact details.
@@ -150,6 +156,19 @@ func Load(dir string) (*Profile, error) {
 	if p.Owner.Avatar != "" {
 		if err := p.readAvatar(dir); err != nil {
 			return nil, err
+		}
+	}
+	if p.CVPDF != "" {
+		b, err := ReadFile(dir, p.CVPDF)
+		if err != nil {
+			return nil, fmt.Errorf("cv_pdf: %w", err)
+		}
+		if !bytes.HasPrefix(b, []byte("%PDF-")) {
+			return nil, fmt.Errorf("cv_pdf %q is not a PDF", p.CVPDF)
+		}
+		p.CVPDFBytes = b
+		if p.CVPDFName == "" {
+			p.CVPDFName = "CV.pdf"
 		}
 	}
 	return &p, nil

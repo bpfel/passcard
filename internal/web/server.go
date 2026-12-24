@@ -3,6 +3,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -17,7 +18,6 @@ import (
 
 	"github.com/bpfel/passcard/internal/config"
 	"github.com/bpfel/passcard/internal/content"
-	"github.com/bpfel/passcard/internal/public"
 	"github.com/bpfel/passcard/internal/store"
 	"github.com/go-webauthn/webauthn/webauthn"
 )
@@ -51,12 +51,20 @@ type Server struct {
 	enroll   *ttlMap[bool]                  // one-time grants to register a passkey
 	shownOne *ttlMap[[]string]              // recovery codes waiting to be shown once
 	authRate *limiter
+	passRate *limiter
+	notify   notifier // set by later steps; nil means no notifications
+}
+
+// notifier tells the Owner about events (push, mail).
+type notifier interface {
+	PassOpened(ctx context.Context, v *store.Visit)
 }
 
 // public and owner page templates, each parsed with its layout.
 var (
-	publicPages = []string{"card", "cv", "notfound"}
-	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link"}
+	publicPages = []string{"card", "cv", "notfound", "pass_invalid"}
+	fullPages   = map[string]string{"card_full": "card", "cv_full": "cv"}
+	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool"}
 )
 
 // New prepares the templates and returns a Server.
@@ -73,6 +81,7 @@ func New(d Deps) (*Server, error) {
 		enroll:   newTTLMap[bool](10 * time.Minute),
 		shownOne: newTTLMap[[]string](10 * time.Minute),
 		authRate: newLimiter(10, 10),
+		passRate: newLimiter(30, 30),
 	}
 	entries, err := fs.ReadDir(staticFS, "static")
 	if err != nil {
@@ -91,6 +100,14 @@ func New(d Deps) (*Server, error) {
 		if err := s.parse(page, "layout.html", funcs); err != nil {
 			return nil, err
 		}
+	}
+	for name, page := range fullPages {
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFS,
+			"templates/layout.html", "templates/"+page+".html", "templates/full_parts.html")
+		if err != nil {
+			return nil, fmt.Errorf("parse template %s: %w", name, err)
+		}
+		s.pages[name] = t
 	}
 	for _, page := range ownerPages {
 		if err := s.parse(page, "owner_layout.html", funcs); err != nil {
@@ -138,6 +155,9 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /"+lang+"/{$}", s.card(lang))
 		mux.HandleFunc("GET /"+lang+"/cv", s.cv(lang))
 	}
+	mux.HandleFunc("GET /p/{token}", s.openPass)
+	mux.HandleFunc("POST /pass/forget", s.forgetDevice)
+	mux.HandleFunc("GET /cv.pdf", s.cvPDF)
 	s.ownerRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, s.profile.Languages[0])
@@ -151,18 +171,6 @@ func (s *Server) root(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Vary", "Accept-Language")
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, "/"+lang+"/", http.StatusFound)
-}
-
-func (s *Server) card(lang string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		s.render(w, r, http.StatusOK, "card", lang, "", public.NewCard(s.profile, lang))
-	}
-}
-
-func (s *Server) cv(lang string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		s.render(w, r, http.StatusOK, "cv", lang, "/cv", public.NewCV(s.profile, lang))
-	}
 }
 
 func (s *Server) avatar(w http.ResponseWriter, r *http.Request) {
@@ -189,6 +197,7 @@ type pageData struct {
 	Name      string
 	HasAvatar bool
 	Page      string
+	Holder    string // label of the Pass in use, on Full pages
 	LangLinks []langLink
 	Body      any
 }
@@ -200,12 +209,17 @@ type langLink struct {
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any) {
+	s.renderWith(w, r, status, page, lang, suffix, body, "")
+}
+
+func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any, holder string) {
 	data := pageData{
+		Holder:    holder,
 		Lang:      lang,
 		T:         ui[lang],
 		Name:      s.profile.Owner.Name,
 		HasAvatar: len(s.profile.AvatarSVG) > 0,
-		Page:      page,
+		Page:      strings.TrimSuffix(page, "_full"),
 		Body:      body,
 	}
 	if len(s.profile.Languages) > 1 {
@@ -222,7 +236,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Length", strconv.Itoa(buf.Len()))
-	h.Set("Cache-Control", "no-cache")
+	if h.Get("Cache-Control") == "" {
+		h.Set("Cache-Control", "no-cache")
+	}
 	h.Set("Content-Language", lang)
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {

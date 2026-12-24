@@ -1,0 +1,22 @@
+{{define "main"}}
+<form method="post" action="/owner/passes" class="stack">
+  <label>Who is it for? <input name="label" required maxlength="120" placeholder="{{if eq .Body.Kind "application"}}Acme AG – Head of X, Dec 2026{{else}}Name, company{{end}}" autofocus></label>
+  <label>Kind
+    <select name="kind">
+      <option value="manual"{{if eq .Body.Kind "manual"}} selected{{end}}>Manual</option>
+      <option value="in_person"{{if eq .Body.Kind "in_person"}} selected{{end}}>In person</option>
+      <option value="application"{{if eq .Body.Kind "application"}} selected{{end}}>Application</option>
+    </select>
+  </label>
+  <label>Expires
+    <select name="expires">
+      <option value="never"{{if ne .Body.Kind "in_person"}} selected{{end}}>Never (revoke by hand)</option>
+      <option value="30d"{{if eq .Body.Kind "in_person"}} selected{{end}}>In 30 days</option>
+      <option value="90d">In 90 days</option>
+      <option value="1y">In a year</option>
+    </select>
+  </label>
+  <label>Note (only you see it) <textarea name="note" rows="2" maxlength="500"></textarea></label>
+  <button class="primary">Create Pass</button>
+</form>
+{{end}}
