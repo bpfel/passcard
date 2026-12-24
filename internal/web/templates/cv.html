@@ -1,0 +1,32 @@
+{{define "title"}}{{.T.cv}} · {{.Name}}{{end}}
+{{define "description"}}{{.T.cv}} · {{.Body.Name}} · {{.Body.Headline}}{{end}}
+{{define "main"}}{{with .Body}}
+<header class="cv-head">
+  {{if $.HasAvatar}}<img class="avatar small" src="/avatar.svg" width="64" height="64" alt="{{$.T.avatar_alt}} {{.Name}}">{{end}}
+  <div>
+    <h1>{{.Name}}</h1>
+    <p class="headline">{{.Headline}}</p>
+  </div>
+</header>
+{{range .Sections}}
+<section class="cv-section">
+  <h2>{{.Title}}</h2>
+  <ol class="entries">
+  {{range .Entries}}
+    <li>
+      <p class="when">{{.Period}}</p>
+      <h3>{{.Title}}</h3>
+      {{if or .Org .Place}}<p class="org">{{.Org}}{{if and .Org .Place}}, {{end}}{{.Place}}</p>{{end}}
+      {{if .Summary}}<p class="summary">{{.Summary}}</p>{{end}}
+    </li>
+  {{end}}
+  </ol>
+</section>
+{{end}}
+{{if .Spoken}}
+<section class="cv-section">
+  <h2>{{$.T.languages}}</h2>
+  <ul class="spoken-list">{{range .Spoken}}<li>{{.Name}}{{if .Level}} <span class="level">({{.Level}})</span>{{end}}</li>{{end}}</ul>
+</section>
+{{end}}
+{{end}}{{end}}
