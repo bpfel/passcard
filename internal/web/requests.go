@@ -172,6 +172,7 @@ func (s *Server) requestSubmit(lang string) http.HandlerFunc {
 			fail(ui[lang]["err_unavailable"])
 			return
 		}
+		s.count(r, "request:sent")
 		s.render(w, r, http.StatusOK, "request_sent", lang, "", nil)
 	}
 }
@@ -210,6 +211,7 @@ func (s *Server) confirmSubmit(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.count(r, "request:confirmed")
 	if s.notify != nil {
 		s.notify.RequestVerified(r.Context(), req)
 	}
@@ -263,6 +265,7 @@ func (s *Server) contactSubmit(lang string) http.HandlerFunc {
 			s.fail(w, err)
 			return
 		}
+		s.count(r, "message")
 		if s.notify != nil {
 			s.notify.MessageReceived(r.Context(), m)
 		}

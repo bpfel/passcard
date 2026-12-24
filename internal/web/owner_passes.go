@@ -149,13 +149,13 @@ type passPage struct {
 }
 
 type deviceRow struct {
-	N                  int
-	Agent, First, Last string
+	N                         int
+	Agent, Place, First, Last string
 }
 
 type eventRow struct {
-	When, What string
-	Device     int
+	When, What, Place string
+	Device            int
 }
 
 func (s *Server) ownerPass(w http.ResponseWriter, r *http.Request) {
@@ -197,7 +197,7 @@ func (s *Server) passPage(r *http.Request, p *store.Pass) (*passPage, error) {
 	num := map[int64]int{}
 	for i, d := range devices {
 		num[d.ID] = i + 1
-		page.Devices = append(page.Devices, deviceRow{N: i + 1, Agent: describeAgent(d.UserAgent),
+		page.Devices = append(page.Devices, deviceRow{N: i + 1, Agent: describeAgent(d.UserAgent), Place: d.Place,
 			First: d.FirstSeen.Format("2 Jan 2006 15:04"), Last: ago(s.store.Now(), d.LastSeen)})
 	}
 	events, err := s.store.PassEvents(r.Context(), p.ID, 200)
@@ -205,7 +205,7 @@ func (s *Server) passPage(r *http.Request, p *store.Pass) (*passPage, error) {
 		return nil, err
 	}
 	for _, e := range events {
-		page.Events = append(page.Events, eventRow{When: e.At.Format("2 Jan 15:04"), What: describeEvent(e), Device: num[e.DeviceID]})
+		page.Events = append(page.Events, eventRow{When: e.At.Format("2 Jan 15:04"), What: describeEvent(e), Place: e.Place, Device: num[e.DeviceID]})
 	}
 	return page, nil
 }

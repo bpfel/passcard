@@ -6,10 +6,10 @@
 <p class="center"><button type="button" data-share-url="{{.URL}}" data-share-title="{{.Pass.Label}}">Share link…</button></p>
 {{end}}
 <h2>Devices ({{len .Devices}})</h2>
-{{if .Devices}}<table class="list"><tbody>{{range .Devices}}<tr><td>#{{.N}}</td><td>{{.Agent}}</td><td class="small">since {{.First}}<br>last {{.Last}}</td></tr>{{end}}</tbody></table>
+{{if .Devices}}<table class="list"><tbody>{{range .Devices}}<tr><td>#{{.N}}</td><td>{{.Agent}}{{if .Place}}<br><span class="small">{{.Place}}</span>{{end}}</td><td class="small">since {{.First}}<br>last {{.Last}}</td></tr>{{end}}</tbody></table>
 {{else}}<p class="small">Not opened yet.</p>{{end}}
 <h2>Log</h2>
-{{if .Events}}<table class="list"><tbody>{{range .Events}}<tr><td class="small">{{.When}}</td><td>{{.What}}</td><td class="small">{{if .Device}}#{{.Device}}{{end}}</td></tr>{{end}}</tbody></table>
+{{if .Events}}<table class="list"><tbody>{{range .Events}}<tr><td class="small">{{.When}}</td><td>{{.What}}{{if .Place}} <span class="small">· {{.Place}}</span>{{end}}</td><td class="small">{{if .Device}}#{{.Device}}{{end}}</td></tr>{{end}}</tbody></table>
 {{else}}<p class="small">Nothing yet.</p>{{end}}
 <h2>Edit</h2>
 <form method="post" action="/owner/passes/{{.Pass.ID}}" class="stack">

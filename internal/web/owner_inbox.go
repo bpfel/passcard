@@ -18,6 +18,7 @@ func (s *Server) inboxRoutes(mux *http.ServeMux, authed func(http.HandlerFunc) h
 	mux.Handle("POST /owner/inbox/requests/{id}/approve", authed(s.ownerApprove))
 	mux.Handle("POST /owner/inbox/requests/{id}/decline", authed(s.ownerDecline))
 	mux.Handle("POST /owner/inbox/messages/{id}/delete", authed(s.ownerMessageDelete))
+	mux.Handle("GET /owner/stats", authed(s.ownerStats))
 	mux.Handle("GET /owner/api/push/key", authed(s.pushKey))
 	mux.Handle("POST /owner/api/push/subscribe", authed(s.pushSubscribe))
 	mux.Handle("POST /owner/api/push/test", authed(s.pushTest))
@@ -98,6 +99,7 @@ func (s *Server) ownerApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q = approved
+	s.count(r, "request:approved")
 	lang := s.langOr(q.Lang)
 	body := fmt.Sprintf(ui[lang]["mail_pass_body"], q.Name, s.profile.Owner.Name, s.passURL(p), s.profile.Owner.Name)
 	err = s.mail.Send(r.Context(), mailer.Message{To: q.Email, Subject: fmt.Sprintf(ui[lang]["mail_pass_subject"], s.profile.Owner.Name), Body: body, ReplyTo: s.profile.Contact.PrivacyEmail})

@@ -33,6 +33,7 @@ func do(t *testing.T, h http.Handler, method, path string, body url.Values, deco
 	if method != http.MethodGet {
 		req.Header.Set("Origin", "https://card.example.org")
 	}
+	req.Header.Set("User-Agent", testUA)
 	for _, d := range decorate {
 		d(req)
 	}
@@ -180,3 +181,6 @@ func TestPublicPagesStayScriptFree(t *testing.T) {
 		t.Errorf("public CSP must not allow scripts: %q", csp)
 	}
 }
+
+// testUA is what test requests look like unless they say otherwise.
+const testUA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"

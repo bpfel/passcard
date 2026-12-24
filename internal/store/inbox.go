@@ -293,5 +293,22 @@ func (s *Store) Cleanup(ctx context.Context) (int64, error) {
 	return total + n, err
 }
 
-// cleanupMore is extended by later retention rules.
-func (s *Store) cleanupMore(ctx context.Context, now time.Time) (int64, error) { return 0, nil }
+// LogRetention is how long a Pass's log outlives the Pass's validity.
+const LogRetention = 90 * 24 * time.Hour
+
+// cleanupMore deletes the logs and devices of Passes revoked or expired
+// more than LogRetention ago. The Pass itself stays, as a record.
+func (s *Store) cleanupMore(ctx context.Context, now time.Time) (int64, error) {
+	cutoff := unix(now.Add(-LogRetention))
+	dead := `SELECT id FROM passes WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR (expires_at IS NOT NULL AND expires_at < ?)`
+	var total int64
+	for _, q := range []string{`DELETE FROM events WHERE pass_id IN (` + dead + `)`, `DELETE FROM devices WHERE pass_id IN (` + dead + `)`} {
+		res, err := s.db.ExecContext(ctx, q, cutoff, cutoff)
+		if err != nil {
+			return total, err
+		}
+		n, _ := res.RowsAffected()
+		total += n
+	}
+	return total, nil
+}

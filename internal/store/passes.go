@@ -189,13 +189,14 @@ type Visit struct {
 	Pass      *Pass
 	Session   string // new device session token for the cookie
 	FirstUse  bool
-	NewDevice int // device count after this visit
+	NewDevice int       // device count after this visit
+	PrevUsed  time.Time // when the Pass was last used before this visit
 }
 
 // OpenPass records a Pass link being opened on a new device and returns a
 // device session. A pooled Pass leaves the pool on first use and starts its
 // in-person expiry.
-func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent string) (*Visit, error) {
+func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent, place string) (*Visit, error) {
 	now := s.now()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -217,13 +218,13 @@ func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent string) (*Visit
 		return nil, err
 	}
 	tok := Token(32)
-	res, err := tx.ExecContext(ctx, `INSERT INTO devices (pass_id, session_hash, user_agent, first_seen, last_seen) VALUES (?, ?, ?, ?, ?)`,
-		p.ID, Hash(tok), truncate(userAgent, 300), unix(now), unix(now))
+	res, err := tx.ExecContext(ctx, `INSERT INTO devices (pass_id, session_hash, user_agent, place, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)`,
+		p.ID, Hash(tok), truncate(userAgent, 300), truncate(place, 80), unix(now), unix(now))
 	if err != nil {
 		return nil, err
 	}
 	devID, _ := res.LastInsertId()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind) VALUES (?, ?, ?, 'open')`, p.ID, devID, unix(now)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind, place) VALUES (?, ?, ?, 'open', ?)`, p.ID, devID, unix(now), truncate(place, 80)); err != nil {
 		return nil, err
 	}
 	var n int
@@ -237,7 +238,7 @@ func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent string) (*Visit
 	if err != nil {
 		return nil, err
 	}
-	return &Visit{Pass: fresh, Session: tok, FirstUse: first, NewDevice: n}, nil
+	return &Visit{Pass: fresh, Session: tok, FirstUse: first, NewDevice: n, PrevUsed: p.LastUsedAt}, nil
 }
 
 // Holder is a device that holds a Pass.
@@ -271,10 +272,10 @@ func (s *Store) HolderBySession(ctx context.Context, session string) (*Holder, e
 }
 
 // Record logs what a Pass holder did.
-func (s *Store) Record(ctx context.Context, h *Holder, kind, path, detail string) error {
+func (s *Store) Record(ctx context.Context, h *Holder, kind, path, detail, place string) error {
 	now := unix(s.now())
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind, path, detail) VALUES (?, ?, ?, ?, ?, ?)`,
-		h.Pass.ID, h.DeviceID, now, kind, truncate(path, 200), truncate(detail, 200)); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind, path, detail, place) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		h.Pass.ID, h.DeviceID, now, kind, truncate(path, 200), truncate(detail, 200), truncate(place, 80)); err != nil {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx, `UPDATE devices SET last_seen = ? WHERE id = ?; UPDATE passes SET last_used_at = ? WHERE id = ?`, now, h.DeviceID, now, h.Pass.ID)
@@ -293,12 +294,15 @@ type Event struct {
 	Kind     string
 	Path     string
 	Detail   string
+	Place    string
 	DeviceID int64
+	PassID   int64
+	Label    string // of the Pass, in Activity
 }
 
 // PassEvents lists a Pass's log, newest first.
 func (s *Store) PassEvents(ctx context.Context, passID int64, limit int) ([]Event, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT at, kind, path, detail, coalesce(device_id, 0) FROM events WHERE pass_id = ? ORDER BY at DESC, id DESC LIMIT ?`, passID, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT at, kind, path, detail, place, coalesce(device_id, 0) FROM events WHERE pass_id = ? ORDER BY at DESC, id DESC LIMIT ?`, passID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +311,7 @@ func (s *Store) PassEvents(ctx context.Context, passID int64, limit int) ([]Even
 	for rows.Next() {
 		var e Event
 		var at int64
-		if err := rows.Scan(&at, &e.Kind, &e.Path, &e.Detail, &e.DeviceID); err != nil {
+		if err := rows.Scan(&at, &e.Kind, &e.Path, &e.Detail, &e.Place, &e.DeviceID); err != nil {
 			return nil, err
 		}
 		e.At = time.Unix(at, 0)
@@ -319,13 +323,13 @@ func (s *Store) PassEvents(ctx context.Context, passID int64, limit int) ([]Even
 // Device is one browser holding a Pass.
 type Device struct {
 	ID                  int64
-	UserAgent           string
+	UserAgent, Place    string
 	FirstSeen, LastSeen time.Time
 }
 
 // PassDevices lists the devices of a Pass, oldest first.
 func (s *Store) PassDevices(ctx context.Context, passID int64) ([]Device, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, user_agent, first_seen, last_seen FROM devices WHERE pass_id = ? ORDER BY first_seen`, passID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, user_agent, place, first_seen, last_seen FROM devices WHERE pass_id = ? ORDER BY first_seen`, passID)
 	if err != nil {
 		return nil, err
 	}
@@ -334,7 +338,7 @@ func (s *Store) PassDevices(ctx context.Context, passID int64) ([]Device, error)
 	for rows.Next() {
 		var d Device
 		var f, l int64
-		if err := rows.Scan(&d.ID, &d.UserAgent, &f, &l); err != nil {
+		if err := rows.Scan(&d.ID, &d.UserAgent, &d.Place, &f, &l); err != nil {
 			return nil, err
 		}
 		d.FirstSeen, d.LastSeen = time.Unix(f, 0), time.Unix(l, 0)
