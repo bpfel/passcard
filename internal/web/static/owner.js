@@ -100,6 +100,38 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
+// Push notifications for new requests and opened Passes.
+const pushKey = (s) => {
+  const raw = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+async function pushSetup() {
+  const on = document.querySelector("[data-push=enable]");
+  const test = document.querySelector("[data-push=test]");
+  const state = document.querySelector(".push-state");
+  if (!on || !("PushManager" in window) || !("serviceWorker" in navigator)) return;
+  const reg = await navigator.serviceWorker.ready;
+  const show = (sub) => {
+    on.hidden = !!sub && Notification.permission === "granted";
+    test.hidden = !sub;
+    state.textContent = sub ? "Notifications are on for this device." : "";
+  };
+  show(await reg.pushManager.getSubscription());
+  on.addEventListener("click", async () => {
+    try {
+      const { key } = await fetch("/owner/api/push/key").then((r) => r.json());
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey(key) });
+      const res = await fetch("/owner/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+      if (!res.ok) throw new Error("could not save the subscription");
+      show(sub);
+    } catch (err) {
+      showError(err.message);
+    }
+  });
+  test.addEventListener("click", () => fetch("/owner/api/push/test", { method: "POST" }));
+}
+document.addEventListener("DOMContentLoaded", () => { pushSetup().catch(() => {}); });
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/owner/sw.js", { scope: "/owner/" }).catch(() => {});
 }

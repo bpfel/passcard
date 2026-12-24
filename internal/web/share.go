@@ -184,9 +184,12 @@ func (s *Server) ownerShareLink(w http.ResponseWriter, r *http.Request) {
 
 // homeStats feeds the Owner home page.
 type homeStats struct {
-	Name         string
-	ActivePasses int
-	Opened7d     int
+	Name          string
+	ActivePasses  int
+	Opened7d      int
+	Pending       int
+	Unread        int
+	PushAvailable bool
 }
 
 func (s *Server) homeStats(ctx context.Context) homeStats {
@@ -195,6 +198,10 @@ func (s *Server) homeStats(ctx context.Context) homeStats {
 	if st.ActivePasses, st.Opened7d, err = s.store.PassStats(ctx); err != nil {
 		s.log.Error("home stats", "err", err)
 	}
+	if st.Pending, st.Unread, err = s.store.InboxCounts(ctx); err != nil {
+		s.log.Error("inbox counts", "err", err)
+	}
+	st.PushAvailable = s.push != nil
 	return st
 }
 

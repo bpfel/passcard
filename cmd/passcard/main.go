@@ -87,6 +87,7 @@ func run(log *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	go site.Background(ctx)
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("listening", "addr", addr, "content", dir, "base_url", cfg.Origin(), "languages", profile.Languages)
