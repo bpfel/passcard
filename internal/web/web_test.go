@@ -51,18 +51,23 @@ func get(t *testing.T, h http.Handler, path string, header ...string) *httptest.
 	return rec
 }
 
-var publicPaths = []string{"/en/", "/de/", "/en/cv", "/de/cv"}
+var publicPaths = []string{"/en/", "/de/"}
 
 func TestPagesRender(t *testing.T) {
-	h := newTestServer(t)
+	s := newTestSite(t)
+	pub, h := s.Handler(), asHolder(t, s)
 	want := map[string][]string{
-		"/en/":   {"Jane Doe", "Lead Systems Engineer at Example Corp", "Apr 2023 – today", `href="/de/"`},
-		"/de/":   {"Leitende Systemingenieurin bei Example Corp", "Apr. 2023 – heute", `lang="de"`},
-		"/en/cv": {"Experience", "Sep 2019 – Mar 2023", "Modelled and tuned", "2017 – 2019"},
+		"/en/":   {"Jane Doe", "Lead Systems Engineer", "Sep 2019 – today", `href="/de/"`, `aria-label="GitHub"`, `aria-label="LinkedIn"`},
+		"/de/":   {"Leitende Systemingenieurin bei Example Corp", "Sept. 2019 – heute", `lang="de"`},
+		"/en/cv": {"Experience", "Apr 2023 – today", "Sep 2019 – Mar 2023", "Modelled and tuned", "2017 – 2019"},
 		"/de/cv": {"Berufserfahrung", "Sept. 2019 – März 2023", `href="/en/cv"`},
 	}
 	for path, needles := range want {
-		rec := get(t, h, path)
+		site := pub
+		if strings.HasSuffix(path, "/cv") {
+			site = h
+		}
+		rec := get(t, site, path)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: status %d", path, rec.Code)
 		}
@@ -184,5 +189,56 @@ func TestOnlyGet(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code == http.StatusOK {
 		t.Errorf("POST /en/ should not succeed, got %d", rec.Code)
+	}
+}
+
+func TestCVEntryLink(t *testing.T) {
+	h := asHolder(t, newTestSite(t))
+	body := get(t, h, "/en/cv").Body.String()
+	if !strings.Contains(body, `<a href="https://example.org/pump-simulator" rel="noopener">Pump simulator</a>`) {
+		t.Error("CV entry url not linked")
+	}
+}
+
+// Without a Pass, the CV leads to the access request form.
+func TestHoldersOnlyPages(t *testing.T) {
+	s := newTestSite(t)
+	h, holder := s.Handler(), asHolder(t, s)
+	for _, path := range []string{"/en/cv", "/de/cv"} {
+		rec := get(t, h, path)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/"+path[1:3]+"/request" || !strings.Contains(rec.Header().Get("Cache-Control"), "no-store") {
+			t.Errorf("%s without a Pass: %d %v", path, rec.Code, rec.Header())
+		}
+		if rec := get(t, holder, path); rec.Code != http.StatusOK {
+			t.Errorf("%s with a Pass: %d", path, rec.Code)
+		}
+	}
+	if strings.Contains(get(t, h, "/en/").Body.String(), `href="/en/cv"`) {
+		t.Error("public card links to the CV")
+	}
+}
+
+func TestNotFoundLanguage(t *testing.T) {
+	h := newTestServer(t)
+	for _, c := range []struct{ path, accept, want string }{
+		{"/de/nope", "en", "Verirrt?"},
+		{"/en/nope", "de", "Lost?"},
+		{"/nope", "de-CH", "Verirrt?"},
+	} {
+		rec := get(t, h, c.path, "Accept-Language", c.accept)
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), c.want) {
+			t.Errorf("%s: %d, lacks %q", c.path, rec.Code, c.want)
+		}
+	}
+	if !strings.Contains(get(t, h, "/de/nope").Body.String(), `href="/en/nope"`) {
+		t.Error("language switch leaves the page")
+	}
+}
+
+func TestEveryFlagIsDrawn(t *testing.T) {
+	for _, f := range content.Flags {
+		if flagArt[f] == "" {
+			t.Errorf("no art for flag %q", f)
+		}
 	}
 }

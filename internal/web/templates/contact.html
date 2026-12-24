@@ -4,9 +4,12 @@
 <p>{{.T.contact_intro}}</p>
 {{if .Body.Error}}<p class="error" role="alert">{{.Body.Error}}</p>{{end}}
 <form method="post" class="stack pow-form">
-  <label>{{.T.f_name}} <input name="name" required maxlength="100" autocomplete="name" value="{{index .Body.Values "name"}}"></label>
-  <label>{{.T.f_email}} <input name="email" type="email" required maxlength="200" autocomplete="email" value="{{index .Body.Values "email"}}"></label>
-  <label>{{.T.f_message_req}} <textarea name="message" required maxlength="2000" rows="6">{{index .Body.Values "message"}}</textarea></label>
+  <div class="field"><label>{{.T.f_name}} <input name="name" required maxlength="100" autocomplete="name" value="{{index .Body.Values "name"}}" aria-describedby="err-name"{{if index .Body.Errors "name"}} aria-invalid="true"{{end}}></label>
+    <p class="field-error" id="err-name"{{if not (index .Body.Errors "name")}} hidden{{end}}>{{.T.err_name}}</p></div>
+  <div class="field"><label>{{.T.f_email}} <input name="email" type="email" required maxlength="200" autocomplete="email" value="{{index .Body.Values "email"}}" aria-describedby="err-email"{{if index .Body.Errors "email"}} aria-invalid="true"{{end}}></label>
+    <p class="field-error" id="err-email"{{if not (index .Body.Errors "email")}} hidden{{end}}>{{.T.err_email}}</p></div>
+  <div class="field"><label>{{.T.f_message_req}} <textarea name="message" required minlength="2" maxlength="2000" rows="6" aria-describedby="err-message"{{if index .Body.Errors "message"}} aria-invalid="true"{{end}}>{{index .Body.Values "message"}}</textarea></label>
+    <p class="field-error" id="err-message"{{if not (index .Body.Errors "message")}} hidden{{end}}>{{.T.err_message}}</p></div>
   {{template "pow" .}}
   <button class="primary" type="submit">{{.T.f_send}}</button>
 </form>

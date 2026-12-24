@@ -1,4 +1,5 @@
-// Proof-of-work spam check: find n with SHA-256(salt + n) == challenge.
+// Form checks for visitors: errors shown next to the fields, and a
+// proof-of-work spam check: find n with SHA-256(salt + n) == challenge.
 // Runs in the visitor's browser; nothing leaves it but the answer.
 (() => {
   const form = document.querySelector(".pow-form");
@@ -10,7 +11,6 @@
   const enc = new TextEncoder();
   let done = false;
   const solve = async () => {
-    status.textContent = status.dataset.checking;
     const res = await fetch("/api/pow", { cache: "no-store" });
     if (!res.ok) throw new Error("challenge " + res.status);
     const ch = await res.json();
@@ -24,17 +24,45 @@
       if (i >= 0) {
         field.value = btoa(JSON.stringify({ ...ch, number: ns[i] }));
         done = true;
-        status.textContent = status.dataset.ready;
         return;
       }
     }
     throw new Error("no solution");
   };
-  const started = solve().catch(() => { status.textContent = ""; });
+  let started = solve().catch(() => {});
+
+  // Without this script the browser's own validation still applies.
+  form.noValidate = true;
+  const fields = Array.from(form.querySelectorAll(".field"));
+  const controls = (f) => Array.from(f.querySelectorAll("input, textarea"));
+  const check = (f) => {
+    const ok = controls(f).every((c) => c.checkValidity());
+    f.querySelector(".field-error")?.toggleAttribute("hidden", ok);
+    for (const c of controls(f)) ok ? c.removeAttribute("aria-invalid") : c.setAttribute("aria-invalid", "true");
+    return ok;
+  };
+  for (const f of fields) {
+    // Once a field is marked wrong, clear the mark as soon as it is right.
+    f.addEventListener("input", () => { if (f.querySelector("[aria-invalid]")) check(f); });
+  }
+  form.querySelector("[aria-invalid]")?.focus(); // errors found by the server
+
   form.addEventListener("submit", (e) => {
+    const bad = fields.filter((f) => !check(f));
+    if (bad.length) {
+      e.preventDefault();
+      controls(bad[0])[0].focus();
+      return;
+    }
     if (done) return;
     e.preventDefault();
     button.disabled = true;
-    started.then(() => { button.disabled = false; if (done) form.submit(); });
+    status.textContent = status.dataset.checking;
+    started.then(() => {
+      button.disabled = false;
+      status.textContent = done ? "" : status.dataset.failed;
+      if (done) form.submit();
+      else started = solve().catch(() => {}); // ready for another try
+    });
   });
 })();

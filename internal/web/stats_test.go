@@ -16,7 +16,7 @@ func TestCountsAreCookielessAggregates(t *testing.T) {
 	ctx := context.Background()
 	get(t, h, "/en/", "Referer", "https://www.linkedin.com/feed/")
 	get(t, h, "/en/")
-	get(t, h, "/de/cv", "Referer", "https://card.example.org/de/")
+	get(t, h, "/de/request", "Referer", "https://card.example.org/de/")
 	get(t, h, "/en/", "User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1)")
 	rec := get(t, h, "/en/")
 	for _, c := range rec.Result().Cookies() {
@@ -27,7 +27,7 @@ func TestCountsAreCookielessAggregates(t *testing.T) {
 	for _, c := range counts {
 		got[c.Key] = c.N
 	}
-	want := map[string]int{"view:public:card:en": 3, "view:public:cv:de": 1, "ref:linkedin.com": 1, "bot:view:public:card:en": 1}
+	want := map[string]int{"view:public:card:en": 3, "view:public:request:de": 1, "ref:linkedin.com": 1, "bot:view:public:card:en": 1}
 	for k, n := range want {
 		if got[k] != n {
 			t.Errorf("%s = %d, want %d (all: %v)", k, got[k], n, got)
