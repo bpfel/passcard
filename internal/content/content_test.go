@@ -79,7 +79,7 @@ owner: { name: A, headline: h, avatar: ../secret.svg }
 		"avatar not svg": {`
 languages: [en]
 owner: { name: A, headline: h, avatar: me.png }
-`, ".txt pixel grid or an .svg"},
+`, ".svg"},
 		"bad date": {minimal + `
 cv:
   - title: T

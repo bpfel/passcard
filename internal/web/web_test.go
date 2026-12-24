@@ -9,34 +9,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bpfel/passcard/internal/config"
 	"github.com/bpfel/passcard/internal/content"
-	"github.com/bpfel/passcard/internal/store"
 )
 
 func newTestServer(t *testing.T) http.Handler {
-	t.Helper()
-	return newTestSite(t).Handler()
-}
-
-func newTestSite(t *testing.T) *Server {
 	t.Helper()
 	p, err := content.Load("../../example/content")
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := store.OpenFile(":memory:")
+	s, err := New(p, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
-	base, _ := config.ParseBaseURL("https://card.example.org")
-	cfg := &config.Config{BaseURL: base, Dev: true}
-	s, err := New(Deps{Profile: p, Config: cfg, Store: db, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
+	return s.Handler()
 }
 
 func get(t *testing.T, h http.Handler, path string, header ...string) *httptest.ResponseRecorder {
@@ -50,7 +36,7 @@ func get(t *testing.T, h http.Handler, path string, header ...string) *httptest.
 	return rec
 }
 
-var publicPaths = []string{"/en/", "/de/", "/en/cv", "/de/cv"}
+var publicPages = []string{"/en/", "/de/", "/en/cv", "/de/cv"}
 
 func TestPagesRender(t *testing.T) {
 	h := newTestServer(t)
@@ -77,7 +63,7 @@ func TestPagesRender(t *testing.T) {
 // Full-only content must never appear on a Public page.
 func TestPublicNeverShowsFullOnly(t *testing.T) {
 	h := newTestServer(t)
-	for _, path := range append(publicPaths, "/nope", "/xx/") {
+	for _, path := range append(publicPages, "/nope", "/xx/") {
 		if body := get(t, h, path).Body.String(); strings.Contains(body, "FULL-ONLY") {
 			t.Errorf("%s leaks Full-only content", path)
 		}
@@ -89,7 +75,7 @@ func TestNoThirdPartyOrScript(t *testing.T) {
 	h := newTestServer(t)
 	srcAttr := regexp.MustCompile(`(?i)\s(?:src|srcset|data|poster)\s*=\s*"([^"]*)"`)
 	linkHref := regexp.MustCompile(`(?i)<link[^>]*href\s*=\s*"([^"]*)"`)
-	for _, path := range publicPaths {
+	for _, path := range publicPages {
 		body := get(t, h, path).Body.String()
 		if strings.Contains(strings.ToLower(body), "<script") {
 			t.Errorf("%s contains a script tag", path)
@@ -118,7 +104,7 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 	for k, v := range map[string]string{
 		"X-Content-Type-Options": "nosniff",
-		"Referrer-Policy":        "same-origin",
+		"Referrer-Policy":        "no-referrer",
 		"X-Frame-Options":        "DENY",
 	} {
 		if got := rec.Header().Get(k); got != v {

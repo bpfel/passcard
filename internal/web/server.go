@@ -15,11 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bpfel/passcard/internal/config"
 	"github.com/bpfel/passcard/internal/content"
 	"github.com/bpfel/passcard/internal/public"
-	"github.com/bpfel/passcard/internal/store"
-	"github.com/go-webauthn/webauthn/webauthn"
 )
 
 //go:embed templates/*.html
@@ -28,95 +25,32 @@ var templateFS embed.FS
 //go:embed static
 var staticFS embed.FS
 
-// Deps are what a Server needs.
-type Deps struct {
-	Profile *content.Profile
-	Config  *config.Config
-	Store   *store.Store
-	Log     *slog.Logger
-}
-
 // Server renders the site from one loaded Profile.
 type Server struct {
 	profile *content.Profile
-	cfg     *config.Config
-	store   *store.Store
-	log     *slog.Logger
 	pages   map[string]*template.Template
+	log     *slog.Logger
 	started time.Time
-	assets  map[string]string // file name → URL versioned by content hash, so deploys bust caches
-
-	wa       *webauthn.WebAuthn
-	ceremony *ttlMap[*webauthn.SessionData] // WebAuthn ceremonies in flight
-	enroll   *ttlMap[bool]                  // one-time grants to register a passkey
-	shownOne *ttlMap[[]string]              // recovery codes waiting to be shown once
-	authRate *limiter
+	css     string // stylesheet URL, versioned by content hash so deploys bust caches
 }
 
-// public and owner page templates, each parsed with its layout.
-var (
-	publicPages = []string{"card", "cv", "notfound"}
-	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link"}
-)
-
-// New prepares the templates and returns a Server.
-func New(d Deps) (*Server, error) {
-	s := &Server{
-		profile:  d.Profile,
-		cfg:      d.Config,
-		store:    d.Store,
-		log:      d.Log,
-		pages:    map[string]*template.Template{},
-		started:  time.Now(),
-		assets:   map[string]string{},
-		ceremony: newTTLMap[*webauthn.SessionData](5 * time.Minute),
-		enroll:   newTTLMap[bool](10 * time.Minute),
-		shownOne: newTTLMap[[]string](10 * time.Minute),
-		authRate: newLimiter(10, 10),
-	}
-	entries, err := fs.ReadDir(staticFS, "static")
+// New prepares the templates and returns a Server for p.
+func New(p *content.Profile, log *slog.Logger) (*Server, error) {
+	s := &Server{profile: p, pages: map[string]*template.Template{}, log: log, started: time.Now()}
+	css, err := staticFS.ReadFile("static/style.css")
 	if err != nil {
 		return nil, err
 	}
-	for _, e := range entries {
-		b, err := staticFS.ReadFile("static/" + e.Name())
+	sum := sha256.Sum256(css)
+	s.css = "/static/style.css?v=" + hex.EncodeToString(sum[:6])
+	for _, page := range []string{"card", "cv", "notfound"} {
+		t, err := template.New("layout.html").ParseFS(templateFS, "templates/layout.html", "templates/"+page+".html")
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("parse template %s: %w", page, err)
 		}
-		sum := sha256.Sum256(b)
-		s.assets[e.Name()] = "/static/" + e.Name() + "?v=" + hex.EncodeToString(sum[:6])
-	}
-	funcs := template.FuncMap{"asset": s.asset}
-	for _, page := range publicPages {
-		if err := s.parse(page, "layout.html", funcs); err != nil {
-			return nil, err
-		}
-	}
-	for _, page := range ownerPages {
-		if err := s.parse(page, "owner_layout.html", funcs); err != nil {
-			return nil, err
-		}
-	}
-	if err := s.initWebAuthn(); err != nil {
-		return nil, err
+		s.pages[page] = t
 	}
 	return s, nil
-}
-
-func (s *Server) parse(page, layout string, funcs template.FuncMap) error {
-	t, err := template.New(layout).Funcs(funcs).ParseFS(templateFS, "templates/"+layout, "templates/"+page+".html")
-	if err != nil {
-		return fmt.Errorf("parse template %s: %w", page, err)
-	}
-	s.pages[page] = t
-	return nil
-}
-
-func (s *Server) asset(name string) string {
-	if u, ok := s.assets[name]; ok {
-		return u
-	}
-	return "/static/" + name
 }
 
 // Handler returns the site's routes wrapped in the security headers.
@@ -131,14 +65,13 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte("User-agent: *\nAllow: /\nDisallow: /owner/\n"))
+		_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
 	})
 	mux.HandleFunc("GET /{$}", s.root)
 	for _, lang := range s.profile.Languages {
 		mux.HandleFunc("GET /"+lang+"/{$}", s.card(lang))
 		mux.HandleFunc("GET /"+lang+"/cv", s.cv(lang))
 	}
-	s.ownerRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, s.profile.Languages[0])
 	})
@@ -185,6 +118,7 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request, lang string) {
 // pageData is what every template receives.
 type pageData struct {
 	Lang      string
+	CSS       string
 	T         map[string]string
 	Name      string
 	HasAvatar bool
@@ -202,6 +136,7 @@ type langLink struct {
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any) {
 	data := pageData{
 		Lang:      lang,
+		CSS:       s.css,
 		T:         ui[lang],
 		Name:      s.profile.Owner.Name,
 		HasAvatar: len(s.profile.AvatarSVG) > 0,
