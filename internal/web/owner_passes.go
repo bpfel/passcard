@@ -310,6 +310,8 @@ func describeEvent(e store.Event) string {
 		return "Viewed the card"
 	case "download":
 		return "Downloaded the CV PDF"
+	case "extra":
+		return e.Detail
 	}
 	if e.Detail != "" {
 		return e.Kind + ": " + e.Detail

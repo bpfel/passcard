@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -39,6 +40,8 @@ type Profile struct {
 	CV        []Section `yaml:"cv"`
 	// NotFoundNote optionally replaces the text of the "not found" page.
 	NotFoundNote Text `yaml:"notfound_note"`
+	// Extras are the Owner's own pages, see docs/extras.md.
+	Extras []Extra `yaml:"extras"`
 	// Contact is never shown on Public pages: it feeds Full and Contact Cards.
 	Contact Contact `yaml:"contact"`
 	// CVPDF is a file in the content directory, offered for download in Full.
@@ -165,6 +168,22 @@ type Entry struct {
 	Details []Text `yaml:"details"`
 }
 
+// ExtrasDir is the directory inside the content directory that holds one
+// directory per extra.
+const ExtrasDir = "extras"
+
+// Extra is a self-contained set of static pages the Owner adds to their site.
+type Extra struct {
+	ID    string `yaml:"id"`    // directory name and part of the address
+	Title Text   `yaml:"title"` // label of its button on the Card
+	// Public extras are open to everyone; the others need a Pass.
+	Public bool `yaml:"public"`
+	// Dir is the extra's directory on disk, set at load time.
+	Dir string `yaml:"-"`
+}
+
+var extraID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
+
 // Load reads and validates the content directory.
 func Load(dir string) (*Profile, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, ProfileFile))
@@ -196,6 +215,13 @@ func Load(dir string) (*Profile, error) {
 		p.CVPDFBytes = b
 		if p.CVPDFName == "" {
 			p.CVPDFName = "CV.pdf"
+		}
+	}
+	for i := range p.Extras {
+		x := &p.Extras[i]
+		x.Dir = filepath.Join(dir, ExtrasDir, x.ID)
+		if fi, err := os.Stat(filepath.Join(x.Dir, "index.html")); err != nil || !fi.Mode().IsRegular() {
+			return nil, fmt.Errorf("extra %q: needs a file %s/%s/index.html", x.ID, ExtrasDir, x.ID)
 		}
 	}
 	return &p, nil
@@ -326,6 +352,18 @@ func (p *Profile) validate() error {
 				add("%s.to: is before from", where)
 			}
 		}
+	}
+	ids := map[string]bool{}
+	for i, x := range p.Extras {
+		where := fmt.Sprintf("extras[%d]", i)
+		if !extraID.MatchString(x.ID) {
+			add("%s.id: use up to 30 lowercase letters, digits and dashes, got %q", where, x.ID)
+		}
+		if ids[x.ID] {
+			add("%s.id: %q is used twice", where, x.ID)
+		}
+		ids[x.ID] = true
+		text(where+".title", x.Title, true)
 	}
 	if pe := p.Contact.PrivacyEmail; pe != "" && !strings.Contains(pe, "@") {
 		add("contact.privacy_email: not an email address")
