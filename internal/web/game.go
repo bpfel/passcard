@@ -5,9 +5,9 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/bpfel/passcard/internal/content"
+	"github.com/bpfel/passcard/internal/store"
 )
 
 // gameState travels in the URL (?s=), so the game needs no cookie and no
@@ -31,7 +31,7 @@ func (s *Server) gameRoutes(mux *http.ServeMux) {
 	if s.profile.Game == nil {
 		return
 	}
-	mux.Handle("GET /game/art/{name}", cacheFor(24*time.Hour, http.HandlerFunc(s.gameArt)))
+	mux.HandleFunc("GET /game/art/{name}", s.gameArt)
 	for _, lang := range s.profile.Languages {
 		mux.HandleFunc("GET /"+lang+"/play", s.gameTitle(lang))
 		mux.HandleFunc("GET /"+lang+"/play/{scene}", s.gameScene(lang))
@@ -42,11 +42,12 @@ func (s *Server) gameRoutes(mux *http.ServeMux) {
 func (s *Server) gameArt(w http.ResponseWriter, r *http.Request) {
 	name, ok := strings.CutSuffix(r.PathValue("name"), ".svg")
 	svg := s.profile.Game.ArtSVG[name]
-	if !ok || svg == nil {
+	if !ok || svg == nil || s.holder(r) == nil {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
 	_, _ = w.Write(svg)
 }
 
@@ -113,13 +114,12 @@ type achievementsPage struct {
 }
 
 func (s *Server) gameAchievements(lang string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return s.holdersOnly(lang, func(w http.ResponseWriter, r *http.Request, h *store.Holder) {
 		g := s.profile.Game
 		if len(g.Achievements) == 0 {
 			s.notFound(w, r, lang)
 			return
 		}
-		w.Header().Set("X-Robots-Tag", "noindex")
 		st := parseState(r.URL.Query().Get("s"))
 		st.Items &= 1<<len(g.Items) - 1
 		st.Endings &= 1<<len(g.Endings) - 1
@@ -132,8 +132,8 @@ func (s *Server) gameAchievements(lang string) http.HandlerFunc {
 			}
 			page.Badges = append(page.Badges, b)
 		}
-		s.render(w, r, http.StatusOK, "achievements", lang, "/achievements?s="+st.String(), page)
-	}
+		s.renderWith(w, r, http.StatusOK, "achievements", lang, "/achievements?s="+st.String(), page, h.Pass.DisplayLabel())
+	})
 }
 
 type endingSlot struct {
@@ -146,31 +146,29 @@ func (s *Server) sceneURL(lang, scene string, st gameState) string {
 }
 
 func (s *Server) gameTitle(lang string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return s.holdersOnly(lang, func(w http.ResponseWriter, r *http.Request, h *store.Holder) {
 		g := s.profile.Game
 		st := parseState(r.URL.Query().Get("s"))
 		s.count(r, "game:title")
-		s.render(w, r, http.StatusOK, "game", lang, "/play", gamePage{
+		s.renderWith(w, r, http.StatusOK, "game", lang, "/play", gamePage{
 			Title: g.Title.In(lang), Intro: g.Intro.In(lang),
 			Start:        s.sceneURL(lang, g.Start, gameState{Items: st.Items, Endings: st.Endings}),
 			Achievements: s.achievementsLink(lang, st),
-		})
-	}
+		}, h.Pass.DisplayLabel())
+	})
 }
 
 func (s *Server) gameScene(lang string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return s.holdersOnly(lang, func(w http.ResponseWriter, r *http.Request, holder *store.Holder) {
 		g := s.profile.Game
 		sc := g.ByID[r.PathValue("scene")]
 		if sc == nil {
 			s.notFound(w, r, lang)
 			return
 		}
-		w.Header().Set("X-Robots-Tag", "noindex")
 		st := parseState(r.URL.Query().Get("s"))
 		st.Items &= 1<<len(g.Items) - 1
 		st.Endings &= 1<<len(g.Endings) - 1
-		holder := s.holder(r)
 		before := st
 
 		page := gamePage{Title: sc.Title.In(lang), Text: sc.Text.In(lang), Restart: s.sceneURL(lang, g.Start, st)}
@@ -186,9 +184,7 @@ func (s *Server) gameScene(lang string) http.HandlerFunc {
 			} else if r.URL.Query().Get("found") == f.Item {
 				before.Items &^= bit // the link that got here found it
 				page.FoundText = f.Found.In(lang)
-				if holder != nil {
-					s.record(r, holder, "game", "item:"+f.Item)
-				}
+				s.record(r, holder, "game", "item:"+f.Item)
 			}
 		}
 		if e := sc.Ending; e != nil {
@@ -198,18 +194,14 @@ func (s *Server) gameScene(lang string) http.HandlerFunc {
 			page.Restart = s.sceneURL(lang, g.Start, st)
 			if first {
 				s.count(r, "game:ending:"+sc.ID)
-				if holder != nil {
-					s.record(r, holder, "game", "ending:"+sc.ID)
-				}
+				s.record(r, holder, "game", "ending:"+sc.ID)
 			}
 		}
 		var ids []string
 		page.Unlocked, ids = s.newlyUnlocked(lang, before, st)
 		for _, id := range ids {
 			s.count(r, "game:achievement:"+id)
-			if holder != nil {
-				s.record(r, holder, "game", "achievement:"+id)
-			}
+			s.record(r, holder, "game", "achievement:"+id)
 		}
 		page.Achievements = s.achievementsLink(lang, st)
 		for _, c := range sc.Choices {
@@ -236,6 +228,6 @@ func (s *Server) gameScene(lang string) http.HandlerFunc {
 			}
 			page.EndingKinds = append(page.EndingKinds, slot)
 		}
-		s.render(w, r, http.StatusOK, "game", lang, "/play/"+sc.ID+"?s="+st.String(), page)
-	}
+		s.renderWith(w, r, http.StatusOK, "game", lang, "/play/"+sc.ID+"?s="+st.String(), page, holder.Pass.DisplayLabel())
+	})
 }

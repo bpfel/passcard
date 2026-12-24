@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/bpfel/passcard/internal/pixel"
@@ -21,6 +22,9 @@ import (
 
 // SupportedLanguages are the languages the engine has interface strings for.
 var SupportedLanguages = []string{"en", "de"}
+
+// Flags are the languages the engine has a flag for.
+var Flags = []string{"de", "en", "fr", "it"}
 
 // ProfileFile is the name of the main content file inside the content directory.
 const ProfileFile = "profile.yaml"
@@ -33,6 +37,8 @@ type Profile struct {
 	Links     []Link    `yaml:"links"`
 	Spoken    []Spoken  `yaml:"spoken_languages"`
 	CV        []Section `yaml:"cv"`
+	// NotFoundNote optionally replaces the text of the "not found" page.
+	NotFoundNote Text `yaml:"notfound_note"`
 	// Contact is never shown on Public pages: it feeds Full and Contact Cards.
 	Contact Contact `yaml:"contact"`
 	// CVPDF is a file in the content directory, offered for download in Full.
@@ -110,16 +116,33 @@ type Owner struct {
 	Avatar string `yaml:"avatar"`
 }
 
-// Link is an outbound link shown on the Card.
+// Link is an outbound link shown in the footer of public pages.
 type Link struct {
 	Label string `yaml:"label"`
 	URL   string `yaml:"url"`
+}
+
+// Icon names the built-in icon for the link's site, or "" to show the label.
+func (l Link) Icon() string {
+	u, err := url.Parse(l.URL)
+	if err != nil {
+		return ""
+	}
+	switch strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.") {
+	case "linkedin.com":
+		return "linkedin"
+	case "github.com":
+		return "github"
+	}
+	return ""
 }
 
 // Spoken is a spoken language and its level.
 type Spoken struct {
 	Name  Text `yaml:"name"`
 	Level Text `yaml:"level"`
+	// Flag shows a flag instead of the name on the Card: one of Flags.
+	Flag string `yaml:"flag"`
 }
 
 // Section groups CV entries, e.g. "Experience" or "Education".
@@ -139,6 +162,9 @@ type Entry struct {
 	Summary Text       `yaml:"summary"`
 	// Highlight marks the entry as one of the few stations shown on the Card.
 	Highlight bool `yaml:"highlight"`
+	// HighlightFrom replaces From on the Card, e.g. to show the whole time at
+	// an employer rather than only in the current role.
+	HighlightFrom YearMonth `yaml:"highlight_from"`
 	// Details are Full only: never part of the Public projection.
 	Details []Text `yaml:"details"`
 }
@@ -262,6 +288,8 @@ func (p *Profile) validate() error {
 	text("owner.location", p.Owner.Location, false)
 	text("owner.bio", p.Owner.Bio, false)
 
+	text("notfound_note", p.NotFoundNote, false)
+
 	for i, l := range p.Links {
 		where := fmt.Sprintf("links[%d]", i)
 		if strings.TrimSpace(l.Label) == "" {
@@ -275,6 +303,9 @@ func (p *Profile) validate() error {
 	for i, s := range p.Spoken {
 		text(fmt.Sprintf("spoken_languages[%d].name", i), s.Name, true)
 		text(fmt.Sprintf("spoken_languages[%d].level", i), s.Level, false)
+		if s.Flag != "" && !slices.Contains(Flags, s.Flag) {
+			add("spoken_languages[%d].flag: %q is not supported (supported: %s)", i, s.Flag, strings.Join(Flags, ", "))
+		}
 	}
 	for i, s := range p.CV {
 		text(fmt.Sprintf("cv[%d].title", i), s.Title, true)
@@ -292,6 +323,14 @@ func (p *Profile) validate() error {
 			if e.URL != "" {
 				if u, err := url.Parse(e.URL); err != nil || u.Scheme != "https" || u.Host == "" {
 					add("%s.url: must be an absolute https URL, got %q", where, e.URL)
+				}
+			}
+			if !e.HighlightFrom.IsZero() {
+				if !e.Highlight {
+					add("%s.highlight_from: needs highlight: true", where)
+				}
+				if e.From.Before(e.HighlightFrom) {
+					add("%s.highlight_from: is after from", where)
 				}
 			}
 			if e.To != nil && e.To.Before(e.From) {

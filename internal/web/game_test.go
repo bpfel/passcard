@@ -21,8 +21,7 @@ func links(body string) []string {
 }
 
 func TestGamePlaythrough(t *testing.T) {
-	s := newTestSite(t)
-	h := s.Handler()
+	h := asHolder(t, newTestSite(t))
 	card := get(t, h, "/en/").Body.String()
 	if !strings.Contains(card, `href="/en/play"`) || !strings.Contains(card, "Be Jane for a minute") {
 		t.Fatal("card lacks the game link")
@@ -55,7 +54,7 @@ func TestGamePlaythrough(t *testing.T) {
 		t.Error("items lost on replay")
 	}
 	end := get(t, h, links(desk2)[0]).Body.String()
-	if !strings.Contains(end, "The real story") || !strings.Contains(end, "Endings: 2/2") || !strings.Contains(end, `href="/en/request"`) {
+	if !strings.Contains(end, "The real story") || !strings.Contains(end, "Endings: 2/2") {
 		t.Fatal("true ending")
 	}
 	// German, art, bad scene, junk state.
@@ -103,8 +102,7 @@ func TestGameLoggedForHolders(t *testing.T) {
 }
 
 func TestAchievements(t *testing.T) {
-	s := newTestSite(t)
-	h := s.Handler()
+	h := asHolder(t, newTestSite(t))
 	// Finding the mug unlocks "Caffeinated" on exactly that page.
 	found := get(t, h, "/en/play/desk?s=1.0&found=mug").Body.String()
 	if !strings.Contains(found, "Achievement unlocked") || !strings.Contains(found, "Caffeinated") {

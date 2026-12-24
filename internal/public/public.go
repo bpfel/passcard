@@ -20,12 +20,11 @@ type Card struct {
 	Bio        string
 	HasAvatar  bool
 	Highlights []Entry
-	Links      []content.Link
 	Spoken     []Spoken
 }
 
-// CV is the Public view of the CV page: titles, places and periods with a
-// one-line summary each, but never the details.
+// CV is the CV without its details: titles, places and periods with a one-line
+// summary each. Only the Full tier shows it (see package full).
 type CV struct {
 	Name     string
 	Headline string
@@ -53,6 +52,7 @@ type Entry struct {
 type Spoken struct {
 	Name  string
 	Level string
+	Flag  string
 }
 
 // NewCard builds the Public Card in lang.
@@ -64,12 +64,14 @@ func NewCard(p *content.Profile, lang string) Card {
 		Location:  p.Owner.Location.In(lang),
 		Bio:       p.Owner.Bio.In(lang),
 		HasAvatar: len(p.AvatarSVG) > 0,
-		Links:     append([]content.Link(nil), p.Links...),
 		Spoken:    spoken(p, lang),
 	}
 	for _, s := range p.CV {
 		for _, e := range s.Entries {
 			if e.Highlight {
+				if !e.HighlightFrom.IsZero() {
+					e.From = e.HighlightFrom
+				}
 				c.Highlights = append(c.Highlights, entry(e, lang))
 			}
 		}
@@ -108,7 +110,7 @@ func entry(e content.Entry, lang string) Entry {
 func spoken(p *content.Profile, lang string) []Spoken {
 	out := make([]Spoken, 0, len(p.Spoken))
 	for _, s := range p.Spoken {
-		out = append(out, Spoken{Name: s.Name.In(lang), Level: s.Level.In(lang)})
+		out = append(out, Spoken{Name: s.Name.In(lang), Level: s.Level.In(lang), Flag: s.Flag})
 	}
 	return out
 }

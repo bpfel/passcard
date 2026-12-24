@@ -28,8 +28,13 @@ links:
 spoken_languages:
   - name: { en: German, de: Deutsch }
     level: { en: native, de: Muttersprache }
+    flag: de                 # optional: a flag instead of the name on the Card
   - name: { en: English, de: Englisch }
     level: { en: fluent, de: fliessend }
+
+notfound_note:               # optional: the text of the "not found" page
+  en: Lost? So was I, once.
+  de: Verirrt? Ich auch, einmal.
 
 cv:
   - title: { en: Experience, de: Berufserfahrung }
@@ -39,6 +44,7 @@ cv:
         place: Bern
         from: 2023-04
         highlight: true
+        highlight_from: 2019-09   # optional: the Card shows the whole time at Example Corp
         summary:
           en: Leads a team of five building control software for industrial pumps.
           de: Leitet ein Team von fünf Personen, das Steuerungssoftware für Industriepumpen baut.

@@ -299,3 +299,20 @@ func TestPushSubscribe(t *testing.T) {
 type nopCloser struct{ *strings.Reader }
 
 func (nopCloser) Close() error { return nil }
+
+// All wrong fields are marked at once, and what was typed is kept.
+func TestFormFieldErrors(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	shown := func(body, field string) bool { return strings.Contains(body, `id="err-`+field+`">`) }
+	rec := do(t, h, "POST", "/en/request", url.Values{"name": {"Rita"}, "email": {"nope"}, "pow": {solvePow(t, s)}})
+	body := rec.Body.String()
+	if rec.Code != 400 || shown(body, "name") || !shown(body, "email") || !shown(body, "reason") || !strings.Contains(body, `value="Rita"`) {
+		t.Errorf("request form: %d %s", rec.Code, body)
+	}
+	rec = do(t, h, "POST", "/de/contact", url.Values{"email": {"a@b.example"}, "pow": {solvePow(t, s)}})
+	body = rec.Body.String()
+	if rec.Code != 400 || !shown(body, "name") || shown(body, "email") || !shown(body, "message") {
+		t.Errorf("contact form: %d %s", rec.Code, body)
+	}
+}

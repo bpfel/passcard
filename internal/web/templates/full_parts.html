@@ -1,17 +1,14 @@
 {{define "banner"}}{{if .Holder}}
-<form class="full-banner" method="post" action="/pass/forget">
-  <span>{{.T.full_for}} <strong>{{.Holder}}</strong></span>
-  <input type="hidden" name="lang" value="{{.Lang}}">
-  <button class="link">{{.T.forget}}</button>
-</form>
+<p class="full-banner">{{.T.full_for}} <strong>{{.Holder}}</strong></p>
 {{end}}{{end}}
-{{define "full_contact"}}{{with .Body}}
-<ul class="contact">
-  {{if .Mobile}}<li><a href="tel:{{.Mobile}}">{{.Mobile}}</a></li>{{end}}
-  {{if .Email}}<li><a href="mailto:{{.Email}}">{{.Email}}</a></li>{{end}}
-  {{with .Work}}<li class="work">{{.Title}}, {{.Org}}{{if .Email}} · <a href="mailto:{{.Email}}">{{.Email}}</a>{{end}}{{if .Phone}} · <a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}</li>{{end}}
-</ul>
-{{if .HasPDF}}<p><a class="button primary" href="/cv.pdf" download>{{$.T.download_cv}}</a></p>{{end}}
+{{define "contact_details"}}{{with .Body}}
+<dl class="contact">
+  {{if .Mobile}}<dt>{{$.T.c_mobile}}</dt><dd><a href="tel:{{.Mobile}}">{{.Mobile}}</a></dd>{{end}}
+  {{if .Email}}<dt>{{$.T.f_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}
+  {{with .Work}}{{if .Phone}}<dt>{{$.T.c_work_phone}}</dt><dd><a href="tel:{{.Phone}}">{{.Phone}}</a></dd>{{end}}
+  {{if .Email}}<dt>{{$.T.c_work_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}{{end}}
+</dl>
 {{end}}{{end}}
+{{define "actions"}}<a class="button primary" href="/{{.Lang}}/cv">{{.T.full_cv}}</a>{{if .Game}} <a class="button" href="/{{.Lang}}/play">{{.Game}}</a>{{end}}{{if .Body.HasPDF}} <a class="button" href="/cv.pdf" download>{{.T.download_cv}}</a>{{end}}{{end}}
 {{define "details"}}{{if .Details}}<ul class="details">{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
 {{define "pdf"}}{{if .Body.HasPDF}}<p><a class="button primary" href="/cv.pdf" download>{{.T.download_cv}}</a></p>{{end}}{{end}}

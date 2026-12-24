@@ -20,7 +20,6 @@
   <p class="endings">{{$.T.game_endings}}: {{.EndingsSeen}}/{{.EndingsTotal}}
     <span class="ending-dots">{{range .EndingKinds}}<span class="dot {{.Kind}}{{if .Seen}} seen{{end}}" title="{{if .Seen}}{{.Title}}{{else}}?{{end}}"></span>{{end}}</span></p>
   <p><a class="button" href="{{.Restart}}" rel="nofollow">{{$.T.game_again}}</a> <a href="/{{$.Lang}}/">{{$.T.game_to_card}}</a></p>
-  {{if eq .Ending.Kind "true"}}{{if not $.Holder}}<p class="small"><a href="/{{$.Lang}}/request">{{$.T.request_access}} →</a></p>{{end}}{{end}}
   {{end}}
   <div class="inventory" aria-label="{{$.T.game_items}}">
     <span class="small">{{$.T.game_items}} {{.ItemsFound}}/{{len .Inventory}}</span>

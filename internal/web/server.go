@@ -75,7 +75,7 @@ type notifier interface {
 
 // public and owner page templates, each parsed with its layout.
 var (
-	publicPages = []string{"card", "cv", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy", "game", "achievements"}
+	publicPages = []string{"card", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy", "game", "achievements"}
 	fullPages   = map[string]string{"card_full": "card", "cv_full": "cv"}
 	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool", "owner_inbox", "owner_request", "owner_stats"}
 )
@@ -159,7 +159,7 @@ func New(d Deps) (*Server, error) {
 		sum := sha256.Sum256(b)
 		s.assets[e.Name()] = "/static/" + e.Name() + "?v=" + hex.EncodeToString(sum[:6])
 	}
-	funcs := template.FuncMap{"asset": s.asset}
+	funcs := template.FuncMap{"asset": s.asset, "flag": flag}
 	for _, page := range publicPages {
 		if err := s.parse(page, "layout.html", funcs); err != nil {
 			return nil, err
@@ -224,13 +224,12 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /"+lang+"/cv", s.cv(lang))
 	}
 	mux.HandleFunc("GET /p/{token}", s.openPass)
-	mux.HandleFunc("POST /pass/forget", s.forgetDevice)
 	mux.HandleFunc("GET /cv.pdf", s.cvPDF)
 	s.requestRoutes(mux)
 	s.gameRoutes(mux)
 	s.ownerRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		s.notFound(w, r, s.profile.Languages[0])
+		s.notFound(w, r, s.pathLang(r))
 	})
 	return securityHeaders(mux)
 }
@@ -257,7 +256,19 @@ func (s *Server) avatar(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request, lang string) {
-	s.render(w, r, http.StatusNotFound, "notfound", lang, "", nil)
+	_, suffix, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), lang+"/")
+	s.render(w, r, http.StatusNotFound, "notfound", lang, suffix, s.profile.NotFoundNote.In(lang))
+}
+
+// pathLang is the language an address starts with, or else the visitor's.
+func (s *Server) pathLang(r *http.Request) string {
+	first, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	for _, l := range s.profile.Languages {
+		if l == first {
+			return l
+		}
+	}
+	return negotiate(r.Header.Get("Accept-Language"), s.profile.Languages)
 }
 
 // pageData is what every template receives.
@@ -270,6 +281,7 @@ type pageData struct {
 	Holder    string // label of the Pass in use, on Full pages
 	Game      string // title of the game, if there is one
 	LangLinks []langLink
+	Links     []content.Link // shown in the footer
 	Body      any
 }
 
@@ -291,6 +303,7 @@ func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, 
 		Name:      s.profile.Owner.Name,
 		HasAvatar: len(s.profile.AvatarSVG) > 0,
 		Page:      strings.TrimSuffix(page, "_full"),
+		Links:     s.profile.Links,
 		Body:      body,
 	}
 	if s.profile.Game != nil {

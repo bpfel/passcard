@@ -3,9 +3,8 @@
 A self-hosted digital business card with tiered access.
 
 - **Card**: a public, minimal page about one person, at their own address, in several languages.
-- **CV**: the public summary of their career.
 - **Owner app** (`/owner/`): an installable PWA, signed in with passkeys only. It shows the Contact Card and the Card link as QR codes, and works offline.
-- **Full** tier: contact details, CV details and the CV PDF, only for holders of a **Pass**. A Pass is a personal, revocable link (`/p/…`), labelled by the Owner. Every device and visit is logged.
+- **Full** tier: contact details, the CV (also as PDF) and the game, only for holders of a **Pass**. A Pass is a personal, revocable link (`/p/…`), labelled by the Owner. Every device and visit is logged.
 - **Access Requests**: visitors ask for Full access with a reason, name, company and email. The email is confirmed by magic link; the Owner approves in the app, which emails a Pass. A decline sends nothing.
 - **Messages**: a "talk to the developer" contact form, and a privacy page.
 - **Spam protection without third parties**: a proof-of-work check in the browser (about a second, no cookies), a honeypot field and rate limits.
@@ -13,7 +12,7 @@ A self-hosted digital business card with tiered access.
 - **Retention**: unconfirmed requests go after a day, declined or ignored ones after 90 days, Messages after 12 months.
 - **Stats** in the Owner app: daily page views (Public and Full), pages, languages, referring sites, the Access Request funnel, and a feed of Pass activity. Counters are cookieless daily totals with no IP or visitor id. Bots and link previews are counted apart, and they never use up a Pass.
 - **Pass logs** record time, device and, optionally, a rough place from a local GeoIP database. They are deleted 90 days after the Pass is revoked or expires. You get a push when an *application* Pass is looked at again after 12 quiet hours.
-- **A game**: an optional branching story in pixel-art scenes, with hidden items and several endings, at `/{lang}/play`. It needs no JavaScript or cookies: progress lives in the link. Cosmetic achievements are included. For Pass holders, endings, finds and achievements are logged. See [docs/content-format.md](docs/content-format.md#game).
+- **A game**: an optional branching story in pixel-art scenes, with hidden items and several endings, at `/{lang}/play`. It needs no JavaScript or cookies: progress lives in the link. Cosmetic achievements are included. It is for Pass holders, and endings, finds and achievements are logged. See [docs/content-format.md](docs/content-format.md#game).
 
 Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript; the Owner app runs only its own.
 
