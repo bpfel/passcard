@@ -70,8 +70,10 @@ owner: { name: A, headline: h }
 languages: [en]
 owner: { headline: h }
 `, "owner.name: required"},
-		"http link":       {minimal + "links: [{ label: L, url: 'http://example.com' }]\n", "absolute https URL"},
-		"javascript link": {minimal + "links: [{ label: L, url: 'javascript:alert(1)' }]\n", "absolute https URL"},
+		"http link":                        {minimal + "links: [{ label: L, url: 'http://example.com' }]\n", "absolute https URL"},
+		"highlight_from without highlight": {minimal + "cv: [{ title: T, entries: [{ title: E, from: 2020, highlight_from: 2019 }] }]\n", "needs highlight"},
+		"highlight_from after from":        {minimal + "cv: [{ title: T, entries: [{ title: E, from: 2020, highlight: true, highlight_from: 2021 }] }]\n", "is after from"},
+		"javascript link":                  {minimal + "links: [{ label: L, url: 'javascript:alert(1)' }]\n", "absolute https URL"},
 		"avatar traversal": {`
 languages: [en]
 owner: { name: A, headline: h, avatar: ../secret.svg }

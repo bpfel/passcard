@@ -39,7 +39,7 @@ func TestPublicEntryFields(t *testing.T) {
 	for i := range typ.NumField() {
 		names = append(names, typ.Field(i).Name)
 	}
-	if got, want := strings.Join(names, ","), "Title,Org,Place,Period,Summary"; got != want {
+	if got, want := strings.Join(names, ","), "Title,Org,Place,Period,Summary,URL"; got != want {
 		t.Errorf("public.Entry fields = %s, want %s", got, want)
 	}
 }

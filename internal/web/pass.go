@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/bpfel/passcard/internal/full"
@@ -91,22 +90,6 @@ func (s *Server) onPassOpened(r *http.Request, v *store.Visit) {
 	}
 }
 
-func (s *Server) forgetDevice(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(r) {
-		http.Error(w, "cross-origin request refused", http.StatusForbidden)
-		return
-	}
-	if tok := s.cookie(r, passCookie); tok != "" {
-		_ = s.store.ForgetDevice(r.Context(), tok)
-	}
-	s.clearCookie(w, passCookie)
-	lang := r.PostFormValue("lang")
-	if !slices.Contains(s.profile.Languages, lang) {
-		lang = s.profile.Languages[0]
-	}
-	http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
-}
-
 // cvPDF serves the CV PDF to Pass holders only; others get a plain 404.
 func (s *Server) cvPDF(w http.ResponseWriter, r *http.Request) {
 	h := s.holder(r)
@@ -134,14 +117,25 @@ func (s *Server) card(lang string) http.HandlerFunc {
 }
 
 func (s *Server) cv(lang string) http.HandlerFunc {
+	return s.holdersOnly(lang, func(w http.ResponseWriter, r *http.Request, h *store.Holder) {
+		s.record(r, h, "view", lang)
+		s.renderFull(w, r, "cv_full", lang, "/cv", h, full.NewCV(s.profile, lang))
+	})
+}
+
+// holdersOnly guards a page only Pass holders may see. Everyone else is sent
+// to the page where they can ask for access.
+func (s *Server) holdersOnly(lang string, next func(http.ResponseWriter, *http.Request, *store.Holder)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Vary", "Cookie")
-		if h := s.holder(r); h != nil {
-			s.record(r, h, "view", lang)
-			s.renderFull(w, r, "cv_full", lang, "/cv", h, full.NewCV(s.profile, lang))
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("X-Robots-Tag", "noindex")
+		h := s.holder(r)
+		if h == nil {
+			http.Redirect(w, r, "/"+lang+"/request", http.StatusSeeOther)
 			return
 		}
-		s.render(w, r, http.StatusOK, "cv", lang, "/cv", public.NewCV(s.profile, lang))
+		next(w, r, h)
 	}
 }
 

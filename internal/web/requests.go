@@ -62,7 +62,8 @@ func (s *Server) powChallenge(w http.ResponseWriter, r *http.Request) {
 type formPage struct {
 	Reasons []reasonOpt
 	Values  map[string]string
-	Error   string
+	Error   string          // about the whole form
+	Errors  map[string]bool // fields to correct
 	Holder  bool
 }
 
@@ -114,6 +115,15 @@ func field(r *http.Request, name string, max int) string {
 	return v
 }
 
+func anyTrue(m map[string]bool) bool {
+	for _, v := range m {
+		if v {
+			return true
+		}
+	}
+	return false
+}
+
 func validEmail(v string) bool {
 	a, err := mail.ParseAddress(v)
 	return err == nil && a.Address == v && len(v) <= 200 && !strings.ContainsAny(v, " <>\r\n")
@@ -138,15 +148,11 @@ func (s *Server) requestSubmit(lang string) http.HandlerFunc {
 			fail(msg)
 			return
 		}
-		switch {
-		case values["name"] == "":
-			fail(ui[lang]["err_name"])
-			return
-		case !validEmail(values["email"]):
-			fail(ui[lang]["err_email"])
-			return
-		case !validReason(values["reason"]):
-			fail(ui[lang]["err_reason"])
+		errs := map[string]bool{"name": values["name"] == "", "email": !validEmail(values["email"]), "reason": !validReason(values["reason"])}
+		if anyTrue(errs) {
+			f := s.formPage(lang, values, "")
+			f.Errors = errs
+			s.render(w, r, http.StatusBadRequest, "request", lang, "/request", f)
 			return
 		}
 		if !s.mail.Enabled() {
@@ -249,15 +255,11 @@ func (s *Server) contactSubmit(lang string) http.HandlerFunc {
 			fail(msg)
 			return
 		}
-		switch {
-		case values["name"] == "":
-			fail(ui[lang]["err_name"])
-			return
-		case !validEmail(values["email"]):
-			fail(ui[lang]["err_email"])
-			return
-		case len(values["message"]) < 2:
-			fail(ui[lang]["err_message"])
+		errs := map[string]bool{"name": values["name"] == "", "email": !validEmail(values["email"]), "message": len(values["message"]) < 2}
+		if anyTrue(errs) {
+			f := s.formPage(lang, values, "")
+			f.Errors = errs
+			s.render(w, r, http.StatusBadRequest, "contact", lang, "/contact", f)
 			return
 		}
 		m := &store.Message{Lang: lang, Name: values["name"], Email: values["email"], Body: values["message"]}

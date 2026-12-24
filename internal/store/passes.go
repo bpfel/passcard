@@ -282,12 +282,6 @@ func (s *Store) Record(ctx context.Context, h *Holder, kind, path, detail, place
 	return err
 }
 
-// ForgetDevice ends one device's session (the visitor's "not me" button).
-func (s *Store) ForgetDevice(ctx context.Context, session string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM devices WHERE session_hash = ?`, Hash(session))
-	return err
-}
-
 // Event is one logged action.
 type Event struct {
 	At       time.Time
