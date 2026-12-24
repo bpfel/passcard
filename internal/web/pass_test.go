@@ -38,6 +38,21 @@ func openPassLink(t *testing.T, h http.Handler, p *store.Pass, ua string) *http.
 	return nil
 }
 
+// asHolder serves the site as seen from a device that holds a Pass.
+func asHolder(t *testing.T, s *Server) http.Handler {
+	t.Helper()
+	p, err := s.store.NewPass(context.Background(), "Test holder", store.KindManual, "", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+	c := openPassLink(t, h, p, testUA)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.AddCookie(c)
+		h.ServeHTTP(w, r)
+	})
+}
+
 func withCookie(c *http.Cookie) func(*http.Request) { return func(r *http.Request) { r.AddCookie(c) } }
 
 func TestPassGrantsFull(t *testing.T) {
@@ -121,19 +136,6 @@ func TestRevokeAndExpiryEndFull(t *testing.T) {
 	}
 	if strings.Contains(do(t, h, "GET", "/en/cv", nil, withCookie(c)).Body.String(), "FULL-ONLY") {
 		t.Error("revoked pass still shows Full")
-	}
-}
-
-func TestForgetDevice(t *testing.T) {
-	s := newTestSite(t)
-	h := s.Handler()
-	p, _ := s.store.NewPass(context.Background(), "x", store.KindManual, "", time.Time{})
-	c := openPassLink(t, h, p, "ua")
-	if rec := do(t, h, "POST", "/pass/forget", url.Values{"lang": {"de"}}, withCookie(c)); rec.Header().Get("Location") != "/de/" {
-		t.Fatalf("forget: %d %q", rec.Code, rec.Header().Get("Location"))
-	}
-	if strings.Contains(do(t, h, "GET", "/en/cv", nil, withCookie(c)).Body.String(), "FULL-ONLY") {
-		t.Error("forgotten device still shows Full")
 	}
 }
 

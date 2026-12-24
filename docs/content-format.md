@@ -40,9 +40,11 @@ error names the field.
 | `owner.location` | Text | Optional. Keep it at region level. |
 | `owner.bio` | Text | Optional. Two sentences work best. |
 | `owner.avatar` | file name | Optional. A `.txt` pixel grid (preferred: the Owner app icons are rendered from it) or an `.svg`. Grid format: see `tools/pixel2svg.py`. |
-| `links[]` | `{label, url}` | `url` must be absolute `https://`. |
-| `spoken_languages[]` | `{name: Text, level: Text}` | |
+| `links[]` | `{label, url}` | Shown in the footer. `url` must be absolute `https://`. LinkedIn and GitHub links appear as icons, others as their label. |
+| `spoken_languages[]` | `{name: Text, level: Text, flag}` | `flag` is optional (`de`, `en`, `fr`, `it`): the Card then shows a flag instead of the name. |
+| `notfound_note` | Text | Optional text for the "not found" page, instead of the standard one. |
 | `cv[]` | section | `{title: Text, entries: [...]}` |
+| `cv[].entries[]` | entry | `title`, `org`, `place`, `from`, `to` (omit: ongoing), `summary`, `highlight` (shown on the Card), `details` (Full only), `url` (optional https link on the title) |
 | `cv_pdf` | file name | Optional. A PDF in the content directory, downloadable by Pass holders only. |
 | `cv_pdf_name` | string | File name for the download (default `CV.pdf`). |
 
@@ -50,16 +52,19 @@ error names the field.
 
 | Field | Type | Tier | Notes |
 |---|---|---|---|
-| `title` | Text | Public | Required. |
-| `org` | string | Public | |
-| `place` | Text | Public | |
-| `from` | date | Public | Required. `2025-02` or `2014`. |
-| `to` | date | Public | Omit while the entry is ongoing. |
-| `summary` | Text | Public | One line. |
-| `highlight` | bool | Public | Shows the entry among the stations on the Card. Keep it to 3–4. |
-| `details[]` | Text | **Full** | Never shown on Public pages. |
+| `title` | Text | Full | Required. |
+| `org` | string | Full | |
+| `place` | Text | Full | |
+| `from` | date | Full | Required. `2025-02` or `2014`. |
+| `to` | date | Full | Omit while the entry is ongoing. |
+| `summary` | Text | Full | One line. |
+| `highlight` | bool | Full | Shows the entry among the stations on the Card. Two work best: the current position and the highest degree. |
+| `highlight_from` | date | Full | Start date to show on the Card instead of `from`, e.g. for the whole time at an employer. The CV keeps `from`. |
+| `details[]` | Text | Full | Bullet points under the entry. |
 
 Unknown fields are an error, so a typo cannot silently hide content.
+
+Highlighted entries also show their title, `org` and period on the Card, which is Public.
 
 ### Contact (never Public)
 
@@ -78,6 +83,9 @@ contact:
 ```
 
 ## Tiers
+
+Anyone sees the Card. The CV and contact details need a Pass; without
+one, the CV address leads to the access request form.
 
 Public pages are built from a projection that has no field for Full-only data
 (`internal/public`). The test suite renders every Public page from the example
