@@ -1,0 +1,13 @@
+{{define "main"}}
+<table class="list">
+  <thead><tr><th>Device</th><th>Added</th><th>Last used</th><th></th></tr></thead>
+  <tbody>
+  {{range .Body}}
+    <tr><td>{{.Name}}</td><td>{{.Created}}</td><td>{{or .LastUsed "–"}}</td>
+    <td><form method="post" action="/owner/passkeys/delete"><input type="hidden" name="id" value="{{.ID}}"><button class="link danger">Remove</button></form></td></tr>
+  {{end}}
+  </tbody>
+</table>
+<p><button type="button" data-passkey="register">Add a passkey on this device</button></p>
+<form method="post" action="/owner/passkeys/codes"><button class="link">Make new recovery codes</button> <span class="small">(the old ones stop working)</span></form>
+{{end}}

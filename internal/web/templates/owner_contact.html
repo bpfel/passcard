@@ -1,0 +1,8 @@
+{{define "main"}}
+<div class="qr" data-remember-share="{{.Body.Self}}">{{.Body.QR}}</div>
+<ul class="fields">{{range .Body.Fields}}<li>{{.}}</li>{{end}}</ul>
+<h2>Include</h2>
+<ul class="toggles">{{range .Body.Toggles}}{{if .Available}}<li><a href="{{.URL}}" class="toggle{{if .On}} on{{end}}" aria-pressed="{{.On}}">{{.Label}}</a></li>{{end}}{{end}}</ul>
+<h2>Presets</h2>
+<ul class="chips">{{range .Body.Presets}}<li><a href="{{.URL}}"{{if .Active}} aria-current="true"{{end}}>{{.Name}}</a></li>{{end}}</ul>
+{{end}}

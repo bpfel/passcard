@@ -14,7 +14,7 @@ owner:
   bio:
     en: Engineer who builds calm machines out of noisy signals. Happiest where software, hardware and people meet.
     de: Ingenieurin, die aus verrauschten Signalen ruhige Maschinen baut. Am liebsten dort, wo Software, Hardware und Menschen zusammenkommen.
-  avatar: avatar.svg         # an SVG file in this directory
+  avatar: avatar.txt         # a pixel grid (or an .svg) in this directory
 
 links:
   - label: GitHub
@@ -57,3 +57,18 @@ cv:
         from: 2017
         to: 2019
         highlight: true
+
+# Never shown on Public pages. Feeds the Full tier and the Owner's Contact Cards.
+contact:
+  given_name: Jane
+  family_name: Doe
+  privacy_email: privacy@example.org   # named in the privacy notice only
+  private:
+    mobile: "+41 79 000 00 00"
+    email: jane@example.org
+  work:
+    org: Example Corp
+    title: Lead Systems Engineer
+    phone: "+41 31 000 00 00"
+    email: jane.doe@example.com
+    address: { street: Example Street 1, postcode: "3000", city: Bern, country: CH }
