@@ -58,13 +58,16 @@ p { margin: 0 0 1rem; }
 }
 .avatar.small { margin: 0; }
 
-.card .headline { font-size: 1.15rem; margin: .4rem 0 .15rem; }
+.card { display: flex; align-items: center; gap: 1.25rem; }
+.card .avatar { width: 6rem; height: 6rem; flex: none; margin: 0; }
+.card h1 { font-size: clamp(1.45rem, 6vw, 2rem); }
+.card .location { margin: .4rem 0 0; }
 .headline { color: var(--fg); }
 .location, .level, .org, .when { color: var(--muted); }
 .location { font-family: var(--mono); font-size: .85rem; }
 .bio { margin-top: 1.75rem; font-size: 1.1rem; }
 
-.stations, .entries, .links, .spoken-list { list-style: none; padding: 0; margin: 0; }
+.stations, .entries, .spoken-list { list-style: none; padding: 0; margin: 0; }
 .stations li {
   padding: .6rem 0;
   border-top: 1px solid var(--line);
@@ -73,9 +76,11 @@ p { margin: 0 0 1rem; }
 .stations .what { display: block; font-weight: 600; }
 .stations .meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
 .stations .when { font-family: var(--mono); font-size: .8rem; }
-.more { margin-top: .9rem; }
-
-.links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.stations { margin-top: 1.75rem; }
+.spoken { list-style: none; padding: 0; margin: 1.25rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; font-size: .9rem; }
+.spoken li { display: inline-flex; align-items: center; gap: .45rem; }
+.flag { border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 2rem 0 0; }
 
 .cv-head { display: flex; align-items: center; gap: 1rem; }
 .cv-head .headline { margin: .25rem 0 0; }
@@ -87,11 +92,15 @@ p { margin: 0 0 1rem; }
 footer { padding-bottom: 2.5rem; }
 footer nav {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   border-top: 1px solid var(--line);
   padding-top: 1rem;
   font: .85rem var(--mono);
 }
+footer .icon { display: inline-flex; color: var(--muted); }
+footer .icon:hover { color: var(--accent); }
 .langs { display: flex; gap: .75rem; text-transform: uppercase; }
 .langs [aria-current] { color: var(--muted); }
 
@@ -157,15 +166,13 @@ label input, label textarea, label select { margin-top: .25rem; color: var(--fg)
 
 /* ---- Full tier ---- */
 .full-banner {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem;
   font: .8rem var(--mono); color: var(--muted);
   border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; margin: -2rem 0 2rem;
 }
 .full-banner strong { color: var(--fg); }
-.full-banner button { font-size: .8rem; }
-.contact { list-style: none; padding: 0; margin: 1.25rem 0 0; font-size: 1.05rem; }
-.contact li { padding: .15rem 0; }
-.contact .work { font-size: .95rem; color: var(--muted); }
+.contact { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1.25rem; margin: 1.5rem 0 0; font-size: .95rem; }
+.contact dt { color: var(--muted); }
+.contact dd { margin: 0; overflow-wrap: anywhere; }
 .details { margin: .4rem 0 0; padding-left: 1.1rem; color: var(--fg); font-size: .95rem; }
 .details li { margin: .15rem 0; }
 .status { font: 600 .75rem var(--mono); text-transform: uppercase; letter-spacing: .05em; }
@@ -179,8 +186,8 @@ form.inline input { flex: 1 1 10rem; width: auto; }
 .revoke { margin-top: 2rem; }
 
 /* Forms for visitors */
-.cta { margin: 1.5rem 0; }
-.cta .small { display: inline-block; margin-top: .5rem; color: var(--muted); }
+.field-error { margin: .3rem 0 0; font-size: .85rem; color: var(--accent); }
+input[aria-invalid], textarea[aria-invalid] { border-color: var(--accent); }
 a.button { display: inline-block; padding: .6rem 1.1rem; border-radius: .5rem; text-decoration: none; }
 a.button.primary { background: var(--accent); color: #fff; }
 fieldset { border: 0; padding: 0; margin: 0; }
@@ -213,3 +220,7 @@ table.bars td.bar { width: 40%; }
 table.bars svg { width: 100%; height: .5rem; display: block; }
 table.bars rect { fill: var(--accent); }
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Not found */
+.lost { text-align: center; }
+.lost img { display: block; width: min(16rem, 70%); height: auto; margin: 2rem auto; image-rendering: pixelated; }
+.lost .note { font-size: 1.1rem; }
