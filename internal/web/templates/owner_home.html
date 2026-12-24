@@ -3,6 +3,7 @@
   <li><a href="/owner/inbox"><strong>Inbox{{if or .Body.Pending .Body.Unread}} <span class="badge">{{.Body.Pending}}·{{.Body.Unread}}</span>{{end}}</strong><span>{{.Body.Pending}} requests waiting · {{.Body.Unread}} unread messages</span></a></li>
   <li><a href="/owner/share" data-last-share><strong>Share</strong><span>Contact Card, link, Pass</span></a></li>
   <li><a href="/owner/passes"><strong>Passes</strong><span>{{.Body.ActivePasses}} active · {{.Body.Opened7d}} opened this week</span></a></li>
+  <li><a href="/owner/stats"><strong>Stats</strong><span>Visits, referrers, Pass activity</span></a></li>
   <li><a href="/owner/passkeys"><strong>Passkeys</strong><span>Devices and recovery codes</span></a></li>
 </ul>
 {{if .Body.PushAvailable}}<p><button type="button" data-push="enable" hidden>Turn on notifications</button> <button type="button" class="link" data-push="test" hidden>Send a test</button> <span class="small push-state"></span></p>{{end}}

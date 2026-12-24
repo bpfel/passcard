@@ -18,6 +18,7 @@ import (
 
 	"github.com/bpfel/passcard/internal/config"
 	"github.com/bpfel/passcard/internal/content"
+	"github.com/bpfel/passcard/internal/geo"
 	"github.com/bpfel/passcard/internal/mail"
 	"github.com/bpfel/passcard/internal/notify"
 	"github.com/bpfel/passcard/internal/pow"
@@ -61,11 +62,13 @@ type Server struct {
 	pow      *pow.Checker
 	push     *notify.Notifier
 	notify   notifier // nil means no notifications
+	geo      *geo.DB  // nil: no places in Pass logs
 }
 
 // notifier tells the Owner about events (push, mail).
 type notifier interface {
 	PassOpened(ctx context.Context, v *store.Visit)
+	PassReturned(ctx context.Context, p *store.Pass)
 	RequestVerified(ctx context.Context, r *store.Request)
 	MessageReceived(ctx context.Context, m *store.Message)
 }
@@ -74,7 +77,7 @@ type notifier interface {
 var (
 	publicPages = []string{"card", "cv", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy"}
 	fullPages   = map[string]string{"card_full": "card", "cv_full": "cv"}
-	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool", "owner_inbox", "owner_request"}
+	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool", "owner_inbox", "owner_request", "owner_stats"}
 )
 
 // powMax bounds the proof-of-work search: about a second in a phone browser.
@@ -141,6 +144,9 @@ func New(d Deps) (*Server, error) {
 		return nil, err
 	}
 	s.notify = s.push
+	if s.geo, err = geo.Open(d.Config.GeoIPDB); err != nil {
+		return nil, fmt.Errorf("geoip database: %w", err)
+	}
 	entries, err := fs.ReadDir(staticFS, "static")
 	if err != nil {
 		return nil, err
@@ -295,6 +301,9 @@ func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, 
 		s.log.Error("render", "page", page, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
+	}
+	if r.Method == http.MethodGet && status == http.StatusOK {
+		s.countView(r, data.Page, lang, holder != "")
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
