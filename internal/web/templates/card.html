@@ -17,5 +17,5 @@
 {{end}}
 {{if .Spoken}}<ul class="spoken" aria-label="{{$.T.languages}}">{{range .Spoken}}<li>{{if .Flag}}{{flag .Flag .Name}}{{else}}{{.Name}}{{end}}{{if .Level}} <span class="level">{{.Level}}</span>{{end}}</li>{{end}}</ul>{{end}}
 {{block "contact_details" $}}{{end}}
-<p class="actions">{{block "actions" $}}<a class="button primary" href="/{{$.Lang}}/request">{{$.T.request_access}}</a>{{end}}</p>
+<p class="actions">{{block "actions" $}}<a class="button primary" href="/{{$.Lang}}/request">{{$.T.request_access}}</a>{{range $.Extras}} <a class="button" href="{{.Href}}">{{.Title}}</a>{{end}}{{end}}</p>
 {{end}}{{end}}

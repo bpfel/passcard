@@ -51,18 +51,20 @@ type Server struct {
 	started time.Time
 	assets  map[string]string // file name → URL versioned by content hash, so deploys bust caches
 
-	wa       *webauthn.WebAuthn
-	ceremony *ttlMap[*webauthn.SessionData] // WebAuthn ceremonies in flight
-	enroll   *ttlMap[bool]                  // one-time grants to register a passkey
-	shownOne *ttlMap[[]string]              // recovery codes waiting to be shown once
-	authRate *limiter
-	passRate *limiter
-	formRate *limiter
-	mail     mail.Sender
-	pow      *pow.Checker
-	push     *notify.Notifier
-	notify   notifier // nil means no notifications
-	geo      *geo.DB  // nil: no places in Pass logs
+	wa        *webauthn.WebAuthn
+	ceremony  *ttlMap[*webauthn.SessionData] // WebAuthn ceremonies in flight
+	enroll    *ttlMap[bool]                  // one-time grants to register a passkey
+	shownOne  *ttlMap[[]string]              // recovery codes waiting to be shown once
+	authRate  *limiter
+	passRate  *limiter
+	formRate  *limiter
+	extraRate *limiter
+	extraMux  *http.ServeMux // the Owner's own pages
+	mail      mail.Sender
+	pow       *pow.Checker
+	push      *notify.Notifier
+	notify    notifier // nil means no notifications
+	geo       *geo.DB  // nil: no places in Pass logs
 }
 
 // notifier tells the Owner about events (push, mail).
@@ -110,20 +112,22 @@ func (s *Server) Background(ctx context.Context) {
 // New prepares the templates and returns a Server.
 func New(d Deps) (*Server, error) {
 	s := &Server{
-		profile:  d.Profile,
-		cfg:      d.Config,
-		store:    d.Store,
-		log:      d.Log,
-		pages:    map[string]*template.Template{},
-		started:  time.Now(),
-		assets:   map[string]string{},
-		ceremony: newTTLMap[*webauthn.SessionData](5 * time.Minute),
-		enroll:   newTTLMap[bool](10 * time.Minute),
-		shownOne: newTTLMap[[]string](10 * time.Minute),
-		authRate: newLimiter(10, 10),
-		passRate: newLimiter(30, 30),
-		formRate: newLimiter(5, 10),
-		mail:     d.Mail,
+		profile:   d.Profile,
+		cfg:       d.Config,
+		store:     d.Store,
+		log:       d.Log,
+		pages:     map[string]*template.Template{},
+		started:   time.Now(),
+		assets:    map[string]string{},
+		ceremony:  newTTLMap[*webauthn.SessionData](5 * time.Minute),
+		enroll:    newTTLMap[bool](10 * time.Minute),
+		shownOne:  newTTLMap[[]string](10 * time.Minute),
+		authRate:  newLimiter(10, 10),
+		passRate:  newLimiter(30, 30),
+		formRate:  newLimiter(5, 10),
+		extraRate: newLimiter(30, 60),
+		extraMux:  http.NewServeMux(),
+		mail:      d.Mail,
 	}
 	if s.mail == nil {
 		s.mail = mail.New(d.Config, d.Log)
@@ -178,6 +182,9 @@ func New(d Deps) (*Server, error) {
 			return nil, err
 		}
 	}
+	if err := s.extraRoutes(s.extraMux); err != nil {
+		return nil, fmt.Errorf("extras: %w", err)
+	}
 	if err := s.initWebAuthn(); err != nil {
 		return nil, err
 	}
@@ -222,6 +229,7 @@ func (s *Server) Handler() http.Handler {
 	for _, lang := range s.profile.Languages {
 		mux.HandleFunc("GET /"+lang+"/{$}", s.card(lang))
 		mux.HandleFunc("GET /"+lang+"/cv", s.cv(lang))
+		mux.Handle("/"+lang+"/x/", s.extraMux)
 	}
 	mux.HandleFunc("GET /p/{token}", s.openPass)
 	mux.HandleFunc("GET /cv.pdf", s.cvPDF)
@@ -277,7 +285,8 @@ type pageData struct {
 	Name      string
 	HasAvatar bool
 	Page      string
-	Holder    string // label of the Pass in use, on Full pages
+	Holder    string      // label of the Pass in use, on Full pages
+	Extras    []extraLink // buttons on the Card
 	LangLinks []langLink
 	Links     []content.Link // shown in the footer
 	Body      any
@@ -302,6 +311,7 @@ func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, 
 		HasAvatar: len(s.profile.AvatarSVG) > 0,
 		Page:      strings.TrimSuffix(page, "_full"),
 		Links:     s.profile.Links,
+		Extras:    s.extraLinks(lang, holder != ""),
 		Body:      body,
 	}
 	if len(s.profile.Languages) > 1 {
