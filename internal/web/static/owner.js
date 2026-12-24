@@ -1,0 +1,97 @@
+// passcard Owner app: passkeys, offline support, remembered share choice.
+// Loaded only on /owner/ pages. No dependencies.
+"use strict";
+
+const b64u = {
+  enc(buf) {
+    const s = String.fromCharCode(...new Uint8Array(buf));
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  },
+  dec(str) {
+    const s = atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0)).buffer;
+  },
+};
+
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : "{}",
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Request failed (" + r.status + ")");
+  return data;
+}
+
+function showError(msg) {
+  const el = document.querySelector(".js-error");
+  if (el) { el.textContent = msg; el.hidden = false; }
+}
+
+async function register() {
+  const opts = await api("/owner/api/register/begin");
+  const pk = opts.publicKey;
+  pk.challenge = b64u.dec(pk.challenge);
+  pk.user.id = b64u.dec(pk.user.id);
+  (pk.excludeCredentials || []).forEach((c) => { c.id = b64u.dec(c.id); });
+  const cred = await navigator.credentials.create({ publicKey: pk });
+  const res = await api("/owner/api/register/finish", {
+    id: cred.id, rawId: b64u.enc(cred.rawId), type: cred.type,
+    response: {
+      attestationObject: b64u.enc(cred.response.attestationObject),
+      clientDataJSON: b64u.enc(cred.response.clientDataJSON),
+      transports: cred.response.getTransports ? cred.response.getTransports() : [],
+    },
+    clientExtensionResults: cred.getClientExtensionResults(),
+  });
+  location.href = res.next;
+}
+
+async function login() {
+  const opts = await api("/owner/api/login/begin");
+  const pk = opts.publicKey;
+  pk.challenge = b64u.dec(pk.challenge);
+  (pk.allowCredentials || []).forEach((c) => { c.id = b64u.dec(c.id); });
+  const cred = await navigator.credentials.get({ publicKey: pk });
+  const res = await api("/owner/api/login/finish", {
+    id: cred.id, rawId: b64u.enc(cred.rawId), type: cred.type,
+    response: {
+      authenticatorData: b64u.enc(cred.response.authenticatorData),
+      clientDataJSON: b64u.enc(cred.response.clientDataJSON),
+      signature: b64u.enc(cred.response.signature),
+      userHandle: cred.response.userHandle ? b64u.enc(cred.response.userHandle) : null,
+    },
+    clientExtensionResults: cred.getClientExtensionResults(),
+  });
+  location.href = res.next;
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-passkey]");
+  if (!btn) return;
+  if (!window.PublicKeyCredential) { showError("This browser does not support passkeys."); return; }
+  btn.disabled = true;
+  (btn.dataset.passkey === "login" ? login() : register())
+    .catch((err) => showError(err.name === "NotAllowedError" ? "Cancelled." : err.message))
+    .finally(() => { btn.disabled = false; });
+});
+
+// Remember the last Contact Card choice, so "Share" opens it directly.
+document.addEventListener("DOMContentLoaded", () => {
+  const remembered = document.querySelector("[data-remember-share]");
+  if (remembered) localStorage.setItem("lastShare", remembered.dataset.rememberShare);
+  const last = localStorage.getItem("lastShare");
+  if (last && last.startsWith("/owner/share/")) {
+    document.querySelectorAll("a[data-last-share]").forEach((a) => { a.href = last; });
+  }
+  if (!navigator.onLine) document.querySelectorAll(".offline-note").forEach((n) => { n.hidden = false; });
+  if (!window.matchMedia("(display-mode: standalone)").matches) {
+    document.querySelectorAll(".install-hint").forEach((n) => { n.hidden = false; });
+  }
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/owner/sw.js", { scope: "/owner/" }).catch(() => {});
+}

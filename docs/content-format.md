@@ -7,7 +7,7 @@ into the container at `/content` (set `PASSCARD_CONTENT` to change that).
 ```
 content/
 ├── profile.yaml   required
-└── avatar.svg     optional, any SVG (see tools/pixel2svg.py)
+└── avatar.txt     optional pixel grid (or avatar.svg); a grid also becomes the app icons
 ```
 
 [`example/content/`](../example/content) is a complete, working example.
@@ -39,7 +39,7 @@ error names the field.
 | `owner.headline` | Text | Required. One line, e.g. role and employer. |
 | `owner.location` | Text | Optional. Keep it at region level. |
 | `owner.bio` | Text | Optional. Two sentences work best. |
-| `owner.avatar` | file name | Optional. An `.svg` file in the content directory. |
+| `owner.avatar` | file name | Optional. A `.txt` pixel grid (preferred: the Owner app icons are rendered from it) or an `.svg`. Grid format: see `tools/pixel2svg.py`. |
 | `links[]` | `{label, url}` | `url` must be absolute `https://`. |
 | `spoken_languages[]` | `{name: Text, level: Text}` | |
 | `cv[]` | section | `{title: Text, entries: [...]}` |
@@ -58,6 +58,22 @@ error names the field.
 | `details[]` | Text | **Full** | Never shown on Public pages. |
 
 Unknown fields are an error, so a typo cannot silently hide content.
+
+### Contact (never Public)
+
+```yaml
+contact:
+  given_name: Jane            # optional; otherwise split from owner.name
+  family_name: Doe
+  privacy_email: privacy@example.org   # named in the privacy notice only
+  private: { mobile: "+41 79 000 00 00", email: jane@example.org }   # Full + Contact Cards
+  work:                       # optional block for Contact Cards
+    org: Example Corp
+    title: Lead Systems Engineer
+    phone: "+41 31 000 00 00"
+    email: jane.doe@example.com
+    address: { street: Example Street 1, postcode: "3000", city: Bern, country: CH }
+```
 
 ## Tiers
 
