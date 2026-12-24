@@ -76,6 +76,10 @@ cv:
           en: A small simulator for testing pump controllers.
           de: Ein kleiner Simulator zum Testen von Pumpenreglern.
 
+extras:                      # optional: your own pages, see docs/extras.md
+  - id: hello                # extras/hello/index.html, at /en/x/hello/
+    title: { en: Say hello, de: Sag hallo }
+
 # Never shown on Public pages. Feeds the Full tier and the Owner's Contact Cards.
 contact:
   given_name: Jane

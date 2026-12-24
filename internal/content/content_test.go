@@ -73,6 +73,9 @@ owner: { headline: h }
 		"http link":                        {minimal + "links: [{ label: L, url: 'http://example.com' }]\n", "absolute https URL"},
 		"highlight_from without highlight": {minimal + "cv: [{ title: T, entries: [{ title: E, from: 2020, highlight_from: 2019 }] }]\n", "needs highlight"},
 		"highlight_from after from":        {minimal + "cv: [{ title: T, entries: [{ title: E, from: 2020, highlight: true, highlight_from: 2021 }] }]\n", "is after from"},
+		"extra without page":               {minimal + "extras: [{ id: toy, title: T }]\n", "extras/toy/index.html"},
+		"extra bad id":                     {minimal + "extras: [{ id: ../x, title: T }]\n", "extras[0].id"},
+		"extra without title":              {minimal + "extras: [{ id: toy }]\n", "extras[0].title"},
 		"javascript link":                  {minimal + "links: [{ label: L, url: 'javascript:alert(1)' }]\n", "absolute https URL"},
 		"avatar traversal": {`
 languages: [en]

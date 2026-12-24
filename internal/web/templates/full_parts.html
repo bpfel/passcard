@@ -9,6 +9,6 @@
   {{if .Email}}<dt>{{$.T.c_work_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}{{end}}
 </dl>
 {{end}}{{end}}
-{{define "actions"}}<a class="button primary" href="/{{.Lang}}/cv">{{.T.full_cv}}</a>{{if .Body.HasPDF}} <a class="button" href="/cv.pdf" download>{{.T.download_cv}}</a>{{end}}{{end}}
+{{define "actions"}}<a class="button primary" href="/{{.Lang}}/cv">{{.T.full_cv}}</a>{{range .Extras}} <a class="button" href="{{.Href}}">{{.Title}}</a>{{end}}{{if .Body.HasPDF}} <a class="button" href="/cv.pdf" download>{{.T.download_cv}}</a>{{end}}{{end}}
 {{define "details"}}{{if .Details}}<ul class="details">{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
 {{define "pdf"}}{{if .Body.HasPDF}}<p><a class="button primary" href="/cv.pdf" download>{{.T.download_cv}}</a></p>{{end}}{{end}}
