@@ -1,0 +1,12 @@
+{{define "main"}}
+{{if .Body.Enrolled}}
+<p>Setup code accepted. Create the passkey for this device. Your phone's screen lock or fingerprint protects it.</p>
+<button type="button" class="primary" data-passkey="register">Create passkey</button>
+{{else}}
+<p>Enter the one-time setup code. It is in <code>setup-code.txt</code> in the data directory on the server.</p>
+<form method="post" action="/owner/setup" class="stack">
+  <label>Setup code <input name="code" autocomplete="one-time-code" required autocapitalize="none" spellcheck="false"></label>
+  <button class="primary">Continue</button>
+</form>
+{{end}}
+{{end}}
