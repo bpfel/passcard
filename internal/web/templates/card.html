@@ -6,7 +6,7 @@
   <p class="headline">{{.Headline}}</p>
   {{if .Location}}<p class="location">{{.Location}}</p>{{end}}
 </header>
-{{block "full_contact" $}}{{end}}
+{{block "full_contact" $}}<p class="cta"><a class="button primary" href="/{{$.Lang}}/request">{{$.T.request_access}}</a><br><span class="small">{{$.T.request_cta}}</span></p>{{end}}
 {{if .Bio}}<p class="bio">{{.Bio}}</p>{{end}}
 {{if .Highlights}}
 <section aria-labelledby="h-stations">

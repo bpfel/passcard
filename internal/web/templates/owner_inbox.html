@@ -1,0 +1,24 @@
+{{define "main"}}
+<h2>Access Requests</h2>
+{{if .Body.Requests}}
+<table class="list">
+{{range .Body.Requests}}
+<tr class="{{.Status}}">
+  <td><a href="/owner/inbox/requests/{{.ID}}"><strong>{{.Name}}</strong>{{if .Company}} · {{.Company}}{{end}}</a><br><span class="small">{{.ReasonLabel}} · {{.When}}</span></td>
+  <td><span class="status {{.Status}}">{{.Status}}</span></td>
+</tr>
+{{end}}
+</table>
+{{else}}<p class="small">No requests yet.</p>{{end}}
+<h2>Messages</h2>
+{{if .Body.Messages}}
+{{range .Body.Messages}}
+<article class="message{{if .Unread}} unread{{end}}">
+  <p><strong>{{.Name}}</strong> · <a href="mailto:{{.Email}}">{{.Email}}</a> <span class="small">· {{.When}} · {{.Lang}}</span></p>
+  <p class="pre">{{.Body}}</p>
+  <form method="post" action="/owner/inbox/messages/{{.ID}}/delete"><button class="link">Delete</button></form>
+</article>
+{{end}}
+{{else}}<p class="small">No messages.</p>{{end}}
+<p class="small">Declined and unanswered requests are deleted after 90 days, messages after 12 months.</p>
+{{end}}

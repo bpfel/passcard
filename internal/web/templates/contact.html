@@ -1,0 +1,14 @@
+{{define "title"}}{{.T.contact_title}} · {{.Name}}{{end}}
+{{define "main"}}
+<h1>{{.T.contact_title}}</h1>
+<p>{{.T.contact_intro}}</p>
+{{if .Body.Error}}<p class="error" role="alert">{{.Body.Error}}</p>{{end}}
+<form method="post" class="stack pow-form">
+  <label>{{.T.f_name}} <input name="name" required maxlength="100" autocomplete="name" value="{{index .Body.Values "name"}}"></label>
+  <label>{{.T.f_email}} <input name="email" type="email" required maxlength="200" autocomplete="email" value="{{index .Body.Values "email"}}"></label>
+  <label>{{.T.f_message_req}} <textarea name="message" required maxlength="2000" rows="6">{{index .Body.Values "message"}}</textarea></label>
+  {{template "pow" .}}
+  <button class="primary" type="submit">{{.T.f_send}}</button>
+</form>
+<p class="small"><a href="/{{.Lang}}/privacy">{{.T.privacy}}</a></p>
+{{end}}

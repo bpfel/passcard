@@ -18,6 +18,9 @@ import (
 
 	"github.com/bpfel/passcard/internal/config"
 	"github.com/bpfel/passcard/internal/content"
+	"github.com/bpfel/passcard/internal/mail"
+	"github.com/bpfel/passcard/internal/notify"
+	"github.com/bpfel/passcard/internal/pow"
 	"github.com/bpfel/passcard/internal/store"
 	"github.com/go-webauthn/webauthn/webauthn"
 )
@@ -34,6 +37,7 @@ type Deps struct {
 	Config  *config.Config
 	Store   *store.Store
 	Log     *slog.Logger
+	Mail    mail.Sender // nil: chosen from Config
 }
 
 // Server renders the site from one loaded Profile.
@@ -52,20 +56,53 @@ type Server struct {
 	shownOne *ttlMap[[]string]              // recovery codes waiting to be shown once
 	authRate *limiter
 	passRate *limiter
-	notify   notifier // set by later steps; nil means no notifications
+	formRate *limiter
+	mail     mail.Sender
+	pow      *pow.Checker
+	push     *notify.Notifier
+	notify   notifier // nil means no notifications
 }
 
 // notifier tells the Owner about events (push, mail).
 type notifier interface {
 	PassOpened(ctx context.Context, v *store.Visit)
+	RequestVerified(ctx context.Context, r *store.Request)
+	MessageReceived(ctx context.Context, m *store.Message)
 }
 
 // public and owner page templates, each parsed with its layout.
 var (
-	publicPages = []string{"card", "cv", "notfound", "pass_invalid"}
+	publicPages = []string{"card", "cv", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy"}
 	fullPages   = map[string]string{"card_full": "card", "cv_full": "cv"}
-	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool"}
+	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool", "owner_inbox", "owner_request"}
 )
+
+// powMax bounds the proof-of-work search: about a second in a phone browser.
+const powMax = 60000
+
+// Background runs the hourly jobs: reminders and retention. It returns when
+// ctx is done.
+func (s *Server) Background(ctx context.Context) {
+	run := func() {
+		s.push.Remind(ctx)
+		if n, err := s.store.Cleanup(ctx); err != nil {
+			s.log.Error("cleanup", "err", err)
+		} else if n > 0 {
+			s.log.Info("retention cleanup", "deleted", n)
+		}
+	}
+	run()
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			run()
+		}
+	}
+}
 
 // New prepares the templates and returns a Server.
 func New(d Deps) (*Server, error) {
@@ -82,7 +119,28 @@ func New(d Deps) (*Server, error) {
 		shownOne: newTTLMap[[]string](10 * time.Minute),
 		authRate: newLimiter(10, 10),
 		passRate: newLimiter(30, 30),
+		formRate: newLimiter(5, 10),
+		mail:     d.Mail,
 	}
+	if s.mail == nil {
+		s.mail = mail.New(d.Config, d.Log)
+	}
+	ctx := context.Background()
+	key, err := d.Store.Setting(ctx, "pow_key")
+	if err != nil {
+		return nil, err
+	}
+	if key == nil {
+		key = []byte(store.Token(32))
+		if err := d.Store.SetSetting(ctx, "pow_key", key); err != nil {
+			return nil, err
+		}
+	}
+	s.pow = pow.New(key, powMax)
+	if s.push, err = notify.New(ctx, d.Store, d.Config, s.mail, d.Log); err != nil {
+		return nil, err
+	}
+	s.notify = s.push
 	entries, err := fs.ReadDir(staticFS, "static")
 	if err != nil {
 		return nil, err
@@ -121,7 +179,11 @@ func New(d Deps) (*Server, error) {
 }
 
 func (s *Server) parse(page, layout string, funcs template.FuncMap) error {
-	t, err := template.New(layout).Funcs(funcs).ParseFS(templateFS, "templates/"+layout, "templates/"+page+".html")
+	files := []string{"templates/" + layout, "templates/" + page + ".html"}
+	if layout == "layout.html" {
+		files = append(files, "templates/form_parts.html")
+	}
+	t, err := template.New(layout).Funcs(funcs).ParseFS(templateFS, files...)
 	if err != nil {
 		return fmt.Errorf("parse template %s: %w", page, err)
 	}
@@ -158,6 +220,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /p/{token}", s.openPass)
 	mux.HandleFunc("POST /pass/forget", s.forgetDevice)
 	mux.HandleFunc("GET /cv.pdf", s.cvPDF)
+	s.requestRoutes(mux)
 	s.ownerRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, s.profile.Languages[0])
