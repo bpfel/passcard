@@ -12,7 +12,7 @@ import (
 // signedIn returns a request decorator carrying a valid Owner session.
 func signedIn(t *testing.T, s *Server) func(*http.Request) {
 	t.Helper()
-	tok, err := s.store.NewOwnerSession(context.Background(), "test")
+	tok, err := s.store.NewOwnerSession(context.Background(), []byte("key"), "test")
 	if err != nil {
 		t.Fatal(err)
 	}

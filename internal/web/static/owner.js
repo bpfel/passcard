@@ -133,5 +133,7 @@ async function pushSetup() {
 document.addEventListener("DOMContentLoaded", () => { pushSetup().catch(() => {}); });
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/owner/sw.js", { scope: "/owner/" }).catch(() => {});
+  navigator.serviceWorker.register("/owner/sw.js", { scope: "/owner/" }).then(() => navigator.serviceWorker.ready).then((reg) => {
+    if (document.querySelector(".owner-nav") && navigator.onLine) reg.active.postMessage("save"); // signed in
+  }).catch(() => {});
 }

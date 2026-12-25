@@ -21,6 +21,16 @@ const (
 // InPersonTTL is how long an in-person Pass lasts after it is first used.
 const InPersonTTL = 30 * 24 * time.Hour
 
+// Daily bounds per Pass, far above real use: they keep one Pass holder from
+// filling the disk.
+const (
+	MaxEventsPerDay  = 500
+	MaxDevicesPerDay = 100
+)
+
+// ErrTooMany is returned when a Pass was opened on too many devices today.
+var ErrTooMany = errors.New("too many new devices today")
+
 // PoolSize is how many unlabelled Passes the Owner app keeps ready offline.
 const PoolSize = 5
 
@@ -159,6 +169,12 @@ func (s *Store) FillPool(ctx context.Context) ([]*Pass, error) {
 	return pool, nil
 }
 
+// RevokePool revokes every pre-issued Pass that nobody has used yet.
+func (s *Store) RevokePool(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE passes SET revoked_at = ? WHERE kind = ? AND revoked_at IS NULL`, unix(s.now()), KindPool)
+	return err
+}
+
 // UpdatePass changes label, note and expiry. Labelling a pooled Pass takes
 // it out of the pool as an in-person Pass.
 func (s *Store) UpdatePass(ctx context.Context, id int64, label, note string, expires time.Time) error {
@@ -203,6 +219,13 @@ func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent, place string) 
 		return nil, err
 	}
 	defer tx.Rollback()
+	var today int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM devices WHERE pass_id = ? AND first_seen > ?`, p.ID, unix(now.Add(-24*time.Hour))).Scan(&today); err != nil {
+		return nil, err
+	}
+	if today >= MaxDevicesPerDay {
+		return nil, ErrTooMany
+	}
 	first := p.FirstUsedAt.IsZero()
 	if first {
 		if p.Kind == KindPool {
@@ -271,11 +294,13 @@ func (s *Store) HolderBySession(ctx context.Context, session string) (*Holder, e
 	return &Holder{Pass: p, DeviceID: devID}, nil
 }
 
-// Record logs what a Pass holder did.
+// Record logs what a Pass holder did, up to MaxEventsPerDay.
 func (s *Store) Record(ctx context.Context, h *Holder, kind, path, detail, place string) error {
 	now := unix(s.now())
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind, path, detail, place) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		h.Pass.ID, h.DeviceID, now, kind, truncate(path, 200), truncate(detail, 200), truncate(place, 80)); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind, path, detail, place)
+		SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT count(*) FROM events WHERE pass_id = ? AND at > ?) < ?`,
+		h.Pass.ID, h.DeviceID, now, kind, truncate(path, 200), truncate(detail, 200), truncate(place, 80),
+		h.Pass.ID, now-86400, MaxEventsPerDay); err != nil {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx, `UPDATE devices SET last_seen = ? WHERE id = ?; UPDATE passes SET last_used_at = ? WHERE id = ?`, now, h.DeviceID, now, h.Pass.ID)
