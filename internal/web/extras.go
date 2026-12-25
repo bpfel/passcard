@@ -32,6 +32,9 @@ func (s *Server) extraLinks(lang string, holder bool) []extraLink {
 func extraPath(lang, id string) string { return "/" + lang + "/x/" + id + "/" }
 
 func (s *Server) extraRoutes(mux *http.ServeMux) error {
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		s.notFound(w, r, s.pathLang(r))
+	})
 	for _, x := range s.profile.Extras {
 		root, err := os.OpenRoot(x.Dir) // keeps symlinks from leading out of the directory
 		if err != nil {
