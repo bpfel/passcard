@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/go-webauthn/webauthn/webauthn"
 )
 
 func open(t *testing.T) *Store {
@@ -21,7 +23,7 @@ func TestOwnerSessions(t *testing.T) {
 	s := open(t)
 	now := time.Unix(1_800_000_000, 0)
 	s.SetClock(func() time.Time { return now })
-	tok, err := s.NewOwnerSession(ctx, "ua")
+	tok, err := s.NewOwnerSession(ctx, []byte("key"), "ua")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,5 +100,97 @@ func TestMigrationsIdempotent(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.Close()
+	}
+}
+
+// Removing the passkey of a lost device must end its access at once.
+func TestRemovedPasskeySignsOut(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	sessions := map[string]string{}
+	for _, id := range []string{"laptop", "phone"} {
+		if err := s.AddOwnerCredential(ctx, id, &webauthn.Credential{ID: []byte(id)}); err != nil {
+			t.Fatal(err)
+		}
+		sessions[id], _ = s.NewOwnerSession(ctx, []byte(id), id)
+		if err := s.AddPushSubscription(ctx, PushSubscription{Endpoint: "https://push.example/" + id}, sessions[id], id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DeleteOwnerCredential(ctx, []byte("phone")); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := s.ValidOwnerSession(ctx, sessions["phone"]); ok {
+		t.Error("the lost phone is still signed in")
+	}
+	if ok, _ := s.ValidOwnerSession(ctx, sessions["laptop"]); !ok {
+		t.Error("the other device was signed out")
+	}
+	if subs, _ := s.PushSubscriptions(ctx); len(subs) != 1 || subs[0].Endpoint != "https://push.example/laptop" {
+		t.Errorf("notifications go to %+v", subs)
+	}
+	if err := s.EndAllOwnerSessions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if subs, _ := s.PushSubscriptions(ctx); len(subs) != 0 {
+		t.Error("notifications continue after recovery")
+	}
+}
+
+func TestPassLogIsBounded(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	now := time.Unix(1_800_000_000, 0)
+	s.SetClock(func() time.Time { return now })
+	p, _ := s.NewPass(ctx, "Rita", KindManual, "", time.Time{})
+	v, err := s.OpenPass(ctx, p, "ua", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := s.HolderBySession(ctx, v.Session)
+	record := func(n int) int {
+		for i := 0; i < n; i++ {
+			if err := s.Record(ctx, h, "view", "/en/", "", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e, _ := s.PassEvents(ctx, p.ID, 5000)
+		return len(e)
+	}
+	if n := record(MaxEventsPerDay + 50); n != MaxEventsPerDay {
+		t.Errorf("%d events in a day", n)
+	}
+	now = now.Add(25 * time.Hour)
+	if n := record(1); n != MaxEventsPerDay+1 {
+		t.Errorf("the next day is not logged: %d", n)
+	}
+	for i := 0; i < MaxDevicesPerDay; i++ {
+		if _, err = s.OpenPass(ctx, p, "ua", ""); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	if _, err = s.OpenPass(ctx, p, "ua", ""); err != ErrTooMany {
+		t.Errorf("unlimited devices: %v", err)
+	}
+}
+
+func TestRevokePool(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	used, _ := s.NewPass(ctx, "Rita", KindInPerson, "", time.Time{})
+	old, _ := s.FillPool(ctx)
+	if err := s.RevokePool(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range old {
+		if p, _ = s.Pass(ctx, p.ID); p.Valid(s.Now()) {
+			t.Error("an old offline Pass still works")
+		}
+	}
+	if p, _ := s.Pass(ctx, used.ID); !p.Valid(s.Now()) {
+		t.Error("a Pass in use was revoked")
+	}
+	if fresh, _ := s.FillPool(ctx); len(fresh) != PoolSize || fresh[0].ID == old[0].ID {
+		t.Error("the pool was not refilled")
 	}
 }

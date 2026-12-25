@@ -236,10 +236,14 @@ func jsStrings(v []string) string {
 const swSource = `// passcard Owner service worker (generated)
 const PRECACHE = %s;
 const CACHE = "owner-%s";
-self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(
-    PRECACHE.map((u) => fetch(u, { credentials: "same-origin" }).then((r) => r.ok && !r.redirected ? c.put(u, r) : null).catch(() => null))
-  )).then(() => self.skipWaiting()));
+const save = () => caches.open(CACHE).then((c) => Promise.all(
+  PRECACHE.map((u) => fetch(u, { credentials: "same-origin" }).then((r) => r.ok && !r.redirected ? c.put(u, r) : null).catch(() => null))
+));
+const forget = () => caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("owner-")).map((k) => caches.delete(k))));
+self.addEventListener("install", (e) => { e.waitUntil(save().then(() => self.skipWaiting())); });
+// Sent by signed-in pages: fills the cache again after a sign-in.
+self.addEventListener("message", (e) => {
+  if (e.data === "save") e.waitUntil(caches.match("/owner/share/pool").then((r) => r || save()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("owner-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -248,6 +252,11 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/owner/api/")) return;
   if (!(url.pathname.startsWith("/owner/") || url.pathname.startsWith("/static/"))) return;
+  // Reaching the sign-in page means this device is signed out: forget the saved pages.
+  if (url.pathname === "/owner/login") {
+    e.respondWith(fetch(e.request).then((r) => { if (r.ok) e.waitUntil(forget()); return r; }).catch(() => caches.match("/owner/share").then((r) => r || Response.error())));
+    return;
+  }
   // Network first, so the Owner always sees fresh data; the cache is for offline.
   e.respondWith(fetch(e.request).then((r) => {
     if (r.ok && !r.redirected) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }

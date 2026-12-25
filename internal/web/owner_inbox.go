@@ -162,7 +162,7 @@ func (s *Server) pushSubscribe(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad endpoint"})
 		return
 	}
-	if err := s.store.AddPushSubscription(r.Context(), store.PushSubscription{Endpoint: sub.Endpoint, P256dh: sub.Keys.P256dh, Auth: sub.Keys.Auth}, r.UserAgent()); err != nil {
+	if err := s.store.AddPushSubscription(r.Context(), store.PushSubscription{Endpoint: sub.Endpoint, P256dh: sub.Keys.P256dh, Auth: sub.Keys.Auth}, s.cookie(r, ownerCookie), r.UserAgent()); err != nil {
 		s.failJSON(w, err)
 		return
 	}

@@ -193,7 +193,7 @@ func (s *Server) ownerSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ownerSetupPost(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(r) || !s.authRate.allow("setup:"+clientIP(r)) {
+	if !s.sameOrigin(r) || !s.authRate.allow("setup:"+rateKey(r)) {
 		http.Error(w, "too many attempts, wait a minute", http.StatusTooManyRequests)
 		return
 	}
@@ -215,7 +215,7 @@ func (s *Server) ownerRecover(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ownerRecoverPost(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(r) || !s.authRate.allow("recover:"+clientIP(r)) {
+	if !s.sameOrigin(r) || !s.authRate.allow("recover:"+rateKey(r)) {
 		http.Error(w, "too many attempts, wait a minute", http.StatusTooManyRequests)
 		return
 	}
@@ -287,7 +287,11 @@ func (s *Server) ownerPasskeys(w http.ResponseWriter, r *http.Request) {
 		}
 		rows = append(rows, row)
 	}
-	s.renderOwner(w, r, http.StatusOK, "owner_passkeys", "Passkeys", rows)
+	notice := ""
+	if r.URL.Query().Get("removed") == "1" {
+		notice = "Passkey removed. Devices that signed in with it are signed out."
+	}
+	s.renderOwner(w, r, http.StatusOK, "owner_passkeys", "Passkeys", rows, "", notice)
 }
 
 func (s *Server) ownerPasskeyDelete(w http.ResponseWriter, r *http.Request) {
@@ -300,7 +304,7 @@ func (s *Server) ownerPasskeyDelete(w http.ResponseWriter, r *http.Request) {
 		s.renderOwner(w, r, http.StatusConflict, "owner_passkeys", "Passkeys", nil, err.Error())
 		return
 	}
-	http.Redirect(w, r, "/owner/passkeys", http.StatusSeeOther)
+	http.Redirect(w, r, "/owner/passkeys?removed=1", http.StatusSeeOther)
 }
 
 func (s *Server) ownerNewCodes(w http.ResponseWriter, r *http.Request) {
@@ -320,7 +324,7 @@ func (s *Server) apiGuard(w http.ResponseWriter, r *http.Request) bool {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin request refused"})
 		return false
 	}
-	if !s.authRate.allow("webauthn:" + clientIP(r)) {
+	if !s.authRate.allow("webauthn:" + rateKey(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, wait a minute"})
 		return false
 	}
@@ -385,7 +389,7 @@ func (s *Server) apiLoginFinish(w http.ResponseWriter, r *http.Request) {
 		s.failJSON(w, err)
 		return
 	}
-	if _, err := s.signIn(w, r); err != nil {
+	if _, err := s.signIn(w, r, cred.ID); err != nil {
 		s.failJSON(w, err)
 		return
 	}
@@ -466,7 +470,7 @@ func (s *Server) apiRegisterFinish(w http.ResponseWriter, r *http.Request) {
 	if !wasOwner {
 		s.enroll.take(s.cookie(r, enrollCookie)) // grants are single-use
 		s.clearCookie(w, enrollCookie)
-		if session, err = s.signIn(w, r); err != nil {
+		if session, err = s.signIn(w, r, cred.ID); err != nil {
 			s.failJSON(w, err)
 			return
 		}
@@ -485,8 +489,8 @@ func (s *Server) apiRegisterFinish(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"next": next})
 }
 
-func (s *Server) signIn(w http.ResponseWriter, r *http.Request) (string, error) {
-	tok, err := s.store.NewOwnerSession(r.Context(), r.UserAgent())
+func (s *Server) signIn(w http.ResponseWriter, r *http.Request, credentialID []byte) (string, error) {
+	tok, err := s.store.NewOwnerSession(r.Context(), credentialID, r.UserAgent())
 	if err != nil {
 		return "", err
 	}
