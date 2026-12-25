@@ -48,6 +48,19 @@ func TestExtraNeedsPass(t *testing.T) {
 	}
 }
 
+// An unknown extra gets the site's own "not found" page, in its language.
+func TestExtraUnknown(t *testing.T) {
+	h := newTestSite(t).Handler()
+	for _, lang := range []string{"en", "de"} {
+		for _, p := range []string{"", "nope", "nope/", "nope/file.js"} {
+			rec := get(t, h, "/"+lang+"/x/"+p)
+			if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `<html lang="`+lang+`"`) || !strings.Contains(rec.Body.String(), "latte") {
+				t.Errorf("/%s/x/%s: %d %.80q", lang, p, rec.Code, rec.Body.String())
+			}
+		}
+	}
+}
+
 // An extra's script must not reach the rest of the site.
 func TestExtraCSP(t *testing.T) {
 	csp := get(t, asHolder(t, newTestSite(t)), "/en/x/hello/").Header().Get("Content-Security-Policy")
