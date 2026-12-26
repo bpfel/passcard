@@ -94,4 +94,10 @@ var migrations = []string{
 		n INTEGER NOT NULL,
 		PRIMARY KEY (day, key)
 	) WITHOUT ROWID;`,
+	// 5: sessions and notifications belong to a passkey, so removing it ends both.
+	// Older ones cannot be matched to a passkey: the Owner signs in once more.
+	`ALTER TABLE owner_sessions ADD COLUMN credential_id BLOB;
+	ALTER TABLE push_subscriptions ADD COLUMN credential_id BLOB;
+	DELETE FROM owner_sessions;
+	DELETE FROM push_subscriptions;`,
 }

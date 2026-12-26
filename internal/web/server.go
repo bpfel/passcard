@@ -58,6 +58,7 @@ type Server struct {
 	authRate  *limiter
 	passRate  *limiter
 	formRate  *limiter
+	mailRate  *limiter // confirmation mails, all visitors together
 	extraRate *limiter
 	extraMux  *http.ServeMux // the Owner's own pages
 	mail      mail.Sender
@@ -125,6 +126,7 @@ func New(d Deps) (*Server, error) {
 		authRate:  newLimiter(10, 10),
 		passRate:  newLimiter(30, 30),
 		formRate:  newLimiter(5, 10),
+		mailRate:  newLimiter(1, 30),
 		extraRate: newLimiter(30, 60),
 		extraMux:  http.NewServeMux(),
 		mail:      d.Mail,
@@ -238,7 +240,23 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, s.pathLang(r))
 	})
-	return securityHeaders(mux)
+	return securityHeaders(limitBody(mux))
+}
+
+// maxBody is plenty for every form and passkey answer of the site.
+const maxBody = 64 << 10
+
+// limitBody keeps anyone from filling the server's memory with a huge upload.
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength > maxBody {
+			w.Header().Set("Connection", "close")
+			http.Error(w, "request too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		next.ServeHTTP(w, r)
+	})
 }
 
 // root sends the visitor to their preferred language.

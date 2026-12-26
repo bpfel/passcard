@@ -77,7 +77,8 @@ func (s *Store) UpdateOwnerCredential(ctx context.Context, c *webauthn.Credentia
 	return err
 }
 
-// DeleteOwnerCredential removes a passkey, but never the last one.
+// DeleteOwnerCredential removes a passkey, but never the last one. Devices
+// signed in with it are signed out and get no more notifications.
 func (s *Store) DeleteOwnerCredential(ctx context.Context, id []byte) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -91,18 +92,20 @@ func (s *Store) DeleteOwnerCredential(ctx context.Context, id []byte) error {
 	if n <= 1 {
 		return errors.New("the last passkey cannot be removed")
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM owner_credentials WHERE id = ?`, id); err != nil {
-		return err
+	for _, table := range []string{"owner_credentials WHERE id", "owner_sessions WHERE credential_id", "push_subscriptions WHERE credential_id"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` = ?`, id); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
 
-// NewOwnerSession creates a session and returns its token.
-func (s *Store) NewOwnerSession(ctx context.Context, userAgent string) (string, error) {
+// NewOwnerSession creates a session for a passkey and returns its token.
+func (s *Store) NewOwnerSession(ctx context.Context, credentialID []byte, userAgent string) (string, error) {
 	tok := Token(32)
 	now := s.now()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO owner_sessions (token_hash, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?)`,
-		Hash(tok), unix(now), unix(now.Add(OwnerSessionTTL)), truncate(userAgent, 200))
+	_, err := s.db.ExecContext(ctx, `INSERT INTO owner_sessions (token_hash, credential_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)`,
+		Hash(tok), credentialID, unix(now), unix(now.Add(OwnerSessionTTL)), truncate(userAgent, 200))
 	return tok, err
 }
 
@@ -128,9 +131,10 @@ func (s *Store) EndOwnerSession(ctx context.Context, token string) error {
 	return err
 }
 
-// EndAllOwnerSessions signs every device out (after recovery).
+// EndAllOwnerSessions signs every device out and stops its notifications
+// (after recovery).
 func (s *Store) EndAllOwnerSessions(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM owner_sessions`)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM owner_sessions; DELETE FROM push_subscriptions`)
 	return err
 }
 

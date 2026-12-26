@@ -20,6 +20,7 @@ func (s *Server) passRoutes(mux *http.ServeMux, authed func(http.HandlerFunc) ht
 	mux.Handle("POST /owner/passes/{id}", authed(s.ownerPassUpdate))
 	mux.Handle("POST /owner/passes/{id}/revoke", authed(s.ownerPassRevoke))
 	mux.Handle("GET /owner/share/pool", authed(s.ownerPool))
+	mux.Handle("POST /owner/share/pool/replace", authed(s.ownerPoolReplace))
 }
 
 func (s *Server) passURL(p *store.Pass) string { return s.cfg.Origin() + "/p/" + p.Token }
@@ -269,6 +270,15 @@ func (s *Server) ownerPool(w http.ResponseWriter, r *http.Request) {
 		entries = append(entries, poolEntry{ID: p.ID, N: i + 1, QR: template.HTML(qr), URL: s.passURL(p)})
 	}
 	s.renderOwner(w, r, http.StatusOK, "owner_pool", "Offline Passes", entries)
+}
+
+// ownerPoolReplace makes the saved copies on a lost device worthless.
+func (s *Server) ownerPoolReplace(w http.ResponseWriter, r *http.Request) {
+	if err := s.store.RevokePool(r.Context()); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/owner/share/pool", http.StatusSeeOther)
 }
 
 // describeAgent turns a User-Agent into "Chrome on Android" and the like.
