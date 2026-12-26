@@ -231,10 +231,10 @@ func (s *Server) Handler() http.Handler {
 	for _, lang := range s.profile.Languages {
 		mux.HandleFunc("GET /"+lang+"/{$}", s.card(lang))
 		mux.HandleFunc("GET /"+lang+"/cv", s.cv(lang))
+		mux.HandleFunc("GET /"+lang+"/cv.pdf", s.cvPDF(lang))
 		mux.Handle("/"+lang+"/x/", s.extraMux)
 	}
 	mux.HandleFunc("GET /p/{token}", s.openPass)
-	mux.HandleFunc("GET /cv.pdf", s.cvPDF)
 	s.requestRoutes(mux)
 	s.ownerRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

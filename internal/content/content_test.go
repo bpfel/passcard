@@ -120,3 +120,32 @@ func TestBefore(t *testing.T) {
 		t.Error("year-only dates in the same year are not ordered")
 	}
 }
+
+func TestCVPDFPerLanguage(t *testing.T) {
+	load := func(cvPDF string) (*Profile, error) {
+		dir := t.TempDir()
+		if err := os.CopyFS(dir, os.DirFS(exampleDir)); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(filepath.Join(dir, "de.pdf"), []byte("%PDF- deutsch"), 0o600)
+		b, _ := os.ReadFile(filepath.Join(dir, ProfileFile))
+		s := strings.Replace(string(b), "cv_pdf: cv.pdf", "cv_pdf: "+cvPDF, 1)
+		_ = os.WriteFile(filepath.Join(dir, ProfileFile), []byte(s), 0o600)
+		return Load(dir)
+	}
+	p, err := load("{ en: cv.pdf, de: de.pdf }")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(p.CVPDFBytes["de"]) != "%PDF- deutsch" || strings.Contains(string(p.CVPDFBytes["en"]), "deutsch") {
+		t.Error("wrong PDF for a language")
+	}
+	if p, err = load("cv.pdf"); err != nil || len(p.CVPDFBytes["de"]) == 0 {
+		t.Error("one PDF should serve every language", err)
+	}
+	for _, bad := range []string{"{ en: cv.pdf }", "{ en: cv.pdf, de: gone.pdf }", "profile.yaml"} {
+		if _, err := load(bad); err == nil {
+			t.Errorf("accepted cv_pdf: %s", bad)
+		}
+	}
+}
