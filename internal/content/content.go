@@ -44,17 +44,18 @@ type Profile struct {
 	Extras []Extra `yaml:"extras"`
 	// Contact is never shown on Public pages: it feeds Full and Contact Cards.
 	Contact Contact `yaml:"contact"`
-	// CVPDF is a file in the content directory, offered for download in Full.
-	CVPDF string `yaml:"cv_pdf"`
+	// CVPDF is a file in the content directory, offered for download in Full:
+	// one for every language, or one each.
+	CVPDF Text `yaml:"cv_pdf"`
 	// CVPDFName is the download's file name (default "CV.pdf").
-	CVPDFName string `yaml:"cv_pdf_name"`
+	CVPDFName Text `yaml:"cv_pdf_name"`
 
 	// AvatarSVG holds the avatar as SVG, read or rendered at load time.
 	AvatarSVG []byte `yaml:"-"`
 	// AvatarGrid is set when the avatar is a pixel grid (needed for app icons).
 	AvatarGrid *pixel.Grid `yaml:"-"`
-	// CVPDFBytes holds the CV PDF, read at load time.
-	CVPDFBytes []byte `yaml:"-"`
+	// CVPDFBytes holds the CV PDF by language, read at load time.
+	CVPDFBytes map[string][]byte `yaml:"-"`
 }
 
 // Contact holds the Owner's contact details.
@@ -204,18 +205,8 @@ func Load(dir string) (*Profile, error) {
 			return nil, err
 		}
 	}
-	if p.CVPDF != "" {
-		b, err := ReadFile(dir, p.CVPDF)
-		if err != nil {
-			return nil, fmt.Errorf("cv_pdf: %w", err)
-		}
-		if !bytes.HasPrefix(b, []byte("%PDF-")) {
-			return nil, fmt.Errorf("cv_pdf %q is not a PDF", p.CVPDF)
-		}
-		p.CVPDFBytes = b
-		if p.CVPDFName == "" {
-			p.CVPDFName = "CV.pdf"
-		}
+	if err := p.readCVPDF(dir); err != nil {
+		return nil, err
 	}
 	for i := range p.Extras {
 		x := &p.Extras[i]
@@ -225,6 +216,33 @@ func Load(dir string) (*Profile, error) {
 		}
 	}
 	return &p, nil
+}
+
+// readCVPDF reads the CV PDF of every language, if there is one.
+func (p *Profile) readCVPDF(dir string) error {
+	if len(p.CVPDF) == 0 {
+		return nil
+	}
+	if len(p.CVPDFName) == 0 {
+		p.CVPDFName = Text{anyLang: "CV.pdf"}
+	}
+	for field, t := range map[string]Text{"cv_pdf": p.CVPDF, "cv_pdf_name": p.CVPDFName} {
+		if missing := t.missing(p.Languages); len(missing) > 0 {
+			return fmt.Errorf("%s: missing for %s", field, strings.Join(missing, ", "))
+		}
+	}
+	p.CVPDFBytes = map[string][]byte{}
+	for _, lang := range p.Languages {
+		b, err := ReadFile(dir, p.CVPDF.In(lang))
+		if err != nil {
+			return fmt.Errorf("cv_pdf: %w", err)
+		}
+		if !bytes.HasPrefix(b, []byte("%PDF-")) {
+			return fmt.Errorf("cv_pdf %q is not a PDF", p.CVPDF.In(lang))
+		}
+		p.CVPDFBytes[lang] = b
+	}
+	return nil
 }
 
 func (p *Profile) readAvatar(dir string) error {
