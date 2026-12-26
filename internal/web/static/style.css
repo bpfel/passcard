@@ -1,12 +1,19 @@
-/* passcard: one accent colour, system fonts, automatic light/dark. */
+/* passcard: one accent colour, one typeface, automatic light/dark.
+   IBM Plex (SIL Open Font License, see plex-license.txt), served from here.
+   Two weights: 400 and 600. Plex Mono only for codes and links to copy. */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url(plex-sans-400-latin.woff2) format("woff2"); unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02; }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url(plex-sans-400-latin-ext.woff2) format("woff2"); unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF; }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url(plex-sans-600-latin.woff2) format("woff2"); unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02; }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url(plex-sans-600-latin-ext.woff2) format("woff2"); unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF; }
+@font-face { font-family: "IBM Plex Mono"; font-display: swap; src: url(plex-mono-400-latin.woff2) format("woff2"); }
 :root {
   --bg: #ffffff;
   --fg: #1a1a1a;
   --muted: #5f5f5f;
   --line: #e6e6e6;
   --accent: #c71c49;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -38,15 +45,15 @@ a { color: var(--accent); text-underline-offset: .18em; }
 a:hover { text-decoration-thickness: 2px; }
 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 
-h1 { font-size: 2rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; }
+h1 { font-weight: 600; font-size: 2rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; }
 h2 {
-  font: 600 .75rem/1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .12em;
-  color: var(--muted);
-  margin: 2.5rem 0 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 2.5rem 0 .75rem;
 }
-h3 { font-size: 1.05rem; margin: 0; }
+h3 { font-weight: 600; font-size: 1.0625rem; margin: 0; }
+main > h1 { margin-bottom: 1.25rem; }
 p { margin: 0 0 1rem; }
 
 .avatar {
@@ -64,7 +71,8 @@ p { margin: 0 0 1rem; }
 .card .location { margin: .4rem 0 0; }
 .headline { color: var(--fg); }
 .location, .level, .org, .when { color: var(--muted); }
-.location { font-family: var(--mono); font-size: .85rem; }
+.location { font-size: .95rem; }
+.when, td, .codes { font-variant-numeric: tabular-nums; }
 .bio { margin-top: 1.75rem; font-size: 1.1rem; }
 
 .stations, .entries, .spoken-list { list-style: none; padding: 0; margin: 0; }
@@ -75,17 +83,17 @@ p { margin: 0 0 1rem; }
 .stations li:last-child { border-bottom: 1px solid var(--line); }
 .stations .what { display: block; font-weight: 600; }
 .stations .meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
-.stations .when { font-family: var(--mono); font-size: .8rem; }
+.stations .when { font-size: .9rem; }
 .stations { margin-top: 1.75rem; }
 .spoken { list-style: none; padding: 0; margin: 1.25rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; font-size: .9rem; }
 .spoken li { display: inline-flex; align-items: center; gap: .45rem; }
 .flag { border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 2rem 0 0; }
 
-.cv-head { display: flex; align-items: center; gap: 1rem; }
+.cv-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
 .cv-head .headline { margin: .25rem 0 0; }
-.entries li { padding: .9rem 0; border-top: 1px solid var(--line); }
-.entries .when { font-family: var(--mono); font-size: .8rem; margin: 0 0 .15rem; }
+.entries > li { padding: .9rem 0; border-top: 1px solid var(--line); }
+.entries .when { font-size: .9rem; margin: 0 0 .15rem; }
 .entries .org { margin: .1rem 0 0; }
 .entries .summary { margin: .4rem 0 0; }
 
@@ -97,7 +105,7 @@ footer nav {
   justify-content: space-between;
   border-top: 1px solid var(--line);
   padding-top: 1rem;
-  font: .85rem var(--mono);
+  font-size: .9rem;
 }
 footer .icon { display: inline-flex; color: var(--muted); }
 footer .icon:hover { color: var(--accent); }
@@ -115,7 +123,7 @@ footer .icon:hover { color: var(--accent); }
 .owner-nav {
   display: flex; gap: 1.1rem; overflow-x: auto;
   max-width: 38rem; margin: 0 auto; padding: .9rem 1.25rem 0;
-  font: .85rem var(--mono);
+  font-size: .95rem;
 }
 button, .button {
   font: inherit; cursor: pointer;
@@ -140,14 +148,14 @@ label input, label textarea, label select { margin-top: .25rem; color: var(--fg)
 .error { color: var(--accent); font-weight: 600; }
 .notice { color: var(--fg); background: var(--line); padding: .6rem .8rem; border-radius: 8px; }
 .codes { font: 1.05rem var(--mono); columns: 2; }
-.tiles { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+.tiles { list-style: none; padding: 0; margin: 0 0 1.25rem; display: grid; gap: .75rem; }
 .tiles a {
   display: block; padding: 1rem; border: 1px solid var(--line); border-radius: 10px;
   color: var(--fg); text-decoration: none;
 }
 .tiles a strong { display: block; color: var(--accent); }
 .tiles a span { font-size: .9rem; color: var(--muted); }
-.tiles .badge { float: right; background: var(--accent); color: #fff; border-radius: 99px; padding: 0 .55rem; font: 600 .8rem/1.6 var(--mono); }
+.tiles .badge { float: right; background: var(--accent); color: #fff; border-radius: 99px; padding: 0 .55rem; font-weight: 600; font-size: .8rem; line-height: 1.6; }
 .qr { background: #fff; border-radius: 12px; padding: .5rem; max-width: 22rem; margin: 0 auto; }
 .qr svg { display: block; width: 100%; height: auto; }
 .fields { list-style: none; padding: 0; margin: 1rem 0 0; font-size: .9rem; color: var(--muted); text-align: center; }
@@ -160,13 +168,13 @@ label input, label textarea, label select { margin-top: .25rem; color: var(--fg)
 .toggle::before { content: "○ "; }
 .toggle.on::before { content: "● "; }
 .list { width: 100%; border-collapse: collapse; font-size: .9rem; }
-.list th { text-align: left; font: 600 .7rem var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.list th { text-align: left; font-weight: 600; font-size: .85rem; color: var(--muted); }
 .list td, .list th { padding: .5rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .owner h2 { margin-top: 1.75rem; }
 
 /* ---- Full tier ---- */
 .full-banner {
-  font: .8rem var(--mono); color: var(--muted);
+  font-size: .9rem; color: var(--muted);
   border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; margin: -2rem 0 2rem;
 }
 .full-banner strong { color: var(--fg); }
@@ -175,7 +183,7 @@ label input, label textarea, label select { margin-top: .25rem; color: var(--fg)
 .contact dd { margin: 0; overflow-wrap: anywhere; }
 .details { margin: .4rem 0 0; padding-left: 1.1rem; color: var(--fg); font-size: .95rem; }
 .details li { margin: .15rem 0; }
-.status { font: 600 .75rem var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.status { font-weight: 600; font-size: .85rem; }
 .status.active { color: #2e8b57; }
 .status.unused { color: var(--muted); }
 .status.revoked, .status.expired { color: var(--accent); }
@@ -213,7 +221,7 @@ svg.chart { width: 100%; height: auto; display: block; margin: .5rem 0; }
 svg.chart .pub { fill: var(--muted); opacity: .45; }
 svg.chart .full, .legend .key.full { fill: var(--accent); background: var(--accent); }
 svg.chart .zero { fill: var(--line); }
-svg.chart text { font: 7px ui-monospace, monospace; fill: var(--muted); }
+svg.chart text { font: 7px var(--sans); fill: var(--muted); }
 .legend .key { display: inline-block; width: .7rem; height: .7rem; vertical-align: middle; margin: 0 .2rem 0 .6rem; }
 .legend .key.pub { background: var(--muted); opacity: .45; }
 table.bars td.bar { width: 40%; }
