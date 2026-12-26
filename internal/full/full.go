@@ -44,7 +44,7 @@ func NewCard(p *content.Profile, lang, holder string) Card {
 		Mobile:      p.Contact.Private.Mobile,
 		Email:       p.Contact.Private.Email,
 		Work:        p.Contact.Work,
-		HasPDF:      len(p.CVPDFBytes) > 0,
+		HasPDF:      len(p.CVPDFBytes[lang]) > 0,
 		HolderLabel: holder,
 	}
 }
@@ -52,7 +52,7 @@ func NewCard(p *content.Profile, lang, holder string) Card {
 // NewCV builds the Full CV in lang.
 func NewCV(p *content.Profile, lang string) CV {
 	pub := public.NewCV(p, lang)
-	cv := CV{Name: pub.Name, Headline: pub.Headline, Spoken: pub.Spoken, HasPDF: len(p.CVPDFBytes) > 0}
+	cv := CV{Name: pub.Name, Headline: pub.Headline, Spoken: pub.Spoken, HasPDF: len(p.CVPDFBytes[lang]) > 0}
 	for i, s := range p.CV {
 		sec := Section{Title: pub.Sections[i].Title}
 		for j, e := range s.Entries {

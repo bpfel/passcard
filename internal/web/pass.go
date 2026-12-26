@@ -91,17 +91,20 @@ func (s *Server) onPassOpened(r *http.Request, v *store.Visit) {
 }
 
 // cvPDF serves the CV PDF to Pass holders only; others get a plain 404.
-func (s *Server) cvPDF(w http.ResponseWriter, r *http.Request) {
-	h := s.holder(r)
-	if h == nil || len(s.profile.CVPDFBytes) == 0 {
-		s.notFound(w, r, s.profile.Languages[0])
-		return
+func (s *Server) cvPDF(lang string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		h, pdf := s.holder(r), s.profile.CVPDFBytes[lang]
+		if h == nil || len(pdf) == 0 {
+			s.notFound(w, r, lang)
+			return
+		}
+		name := s.profile.CVPDFName.In(lang)
+		s.record(r, h, "download", name)
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		w.Header().Set("Cache-Control", "private, no-store")
+		http.ServeContent(w, r, name, s.started, bytes.NewReader(pdf))
 	}
-	s.record(r, h, "download", s.profile.CVPDFName)
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+s.profile.CVPDFName+`"`)
-	w.Header().Set("Cache-Control", "private, no-store")
-	http.ServeContent(w, r, s.profile.CVPDFName, s.started, bytes.NewReader(s.profile.CVPDFBytes))
 }
 
 func (s *Server) card(lang string) http.HandlerFunc {
