@@ -10,6 +10,8 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/passcard ./cmd/passcard && mkdir -p /out/data
 
 FROM scratch
+# The image is empty: without this list, no mail or push server can be verified.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/passcard /passcard
 COPY --from=build --chown=10001:10001 /out/data /data
 USER 10001:10001
