@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bpfel/passcard/internal/content"
 	"github.com/bpfel/passcard/internal/store"
 )
 
@@ -65,7 +66,7 @@ func TestPassGrantsFull(t *testing.T) {
 	}
 	c := openPassLink(t, h, p, "Mozilla/5.0 (Linux; Android 15) Chrome/140")
 	for path, want := range map[string][]string{
-		"/en/":   {"jane@example.org", "Full view for", "Acme AG – Head of X", "Download CV"},
+		"/en/":   {"jane@example.org", "Full view for", "Acme AG – Head of X", `href="/en/cv.pdf" download>Download CV<`, `href="/en/cv">Interactive CV<`},
 		"/de/cv": {"FULL-ONLY-DETAIL: modellbasierte", "Lebenslauf herunterladen"},
 	} {
 		rec := do(t, h, "GET", path, nil, withCookie(c))
@@ -82,7 +83,7 @@ func TestPassGrantsFull(t *testing.T) {
 			t.Errorf("%s: missing Vary: Cookie", path)
 		}
 	}
-	pdf := do(t, h, "GET", "/cv.pdf", nil, withCookie(c))
+	pdf := do(t, h, "GET", "/en/cv.pdf", nil, withCookie(c))
 	if pdf.Code != http.StatusOK || !strings.HasPrefix(pdf.Body.String(), "%PDF-") {
 		t.Errorf("cv.pdf with Pass: %d", pdf.Code)
 	}
@@ -99,7 +100,7 @@ func TestPassGrantsFull(t *testing.T) {
 func TestNoPassNoFull(t *testing.T) {
 	s := newTestSite(t)
 	h := s.Handler()
-	if rec := do(t, h, "GET", "/cv.pdf", nil); rec.Code != http.StatusNotFound {
+	if rec := do(t, h, "GET", "/en/cv.pdf", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("cv.pdf without Pass: %d", rec.Code)
 	}
 	if rec := do(t, h, "GET", "/p/not-a-real-token", nil); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "FULL-ONLY") {
@@ -204,3 +205,20 @@ func TestOwnerPassPages(t *testing.T) {
 func itoa(n int64) string { return strconvFormat(n) }
 
 func strconvFormat(n int64) string { return fmt.Sprint(n) }
+
+func TestCVPDFPerLanguage(t *testing.T) {
+	s := newTestSite(t)
+	s.profile.CVPDFBytes = map[string][]byte{"en": []byte("%PDF- english"), "de": []byte("%PDF- deutsch")}
+	s.profile.CVPDFName = content.Text{"en": "CV.pdf", "de": "Lebenslauf.pdf"}
+	h := asHolder(t, s)
+	for lang, want := range map[string][2]string{"en": {"english", "CV.pdf"}, "de": {"deutsch", "Lebenslauf.pdf"}} {
+		rec := get(t, h, "/"+lang+"/cv.pdf")
+		if !strings.Contains(rec.Body.String(), want[0]) || !strings.Contains(rec.Header().Get("Content-Disposition"), `"`+want[1]+`"`) {
+			t.Errorf("%s: %q %v", lang, rec.Body, rec.Header())
+		}
+	}
+	s.profile.CVPDFBytes = nil
+	if strings.Contains(get(t, h, "/en/").Body.String(), "cv.pdf") || get(t, h, "/en/cv.pdf").Code != http.StatusNotFound {
+		t.Error("offers a PDF that is not there")
+	}
+}
