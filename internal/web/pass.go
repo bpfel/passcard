@@ -46,7 +46,7 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	lang := negotiate(r.Header.Get("Accept-Language"), s.profile.Languages)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer") // never leak the token onwards
-	if !s.passRate.allow("open:" + clientIP(r)) {
+	if !s.passRate.allow("open:" + rateKey(r)) {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}
@@ -72,6 +72,10 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)))
+	if errors.Is(err, store.ErrTooMany) {
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
 	if err != nil {
 		s.fail(w, err)
 		return

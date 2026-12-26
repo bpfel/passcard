@@ -237,10 +237,13 @@ type PushSubscription struct {
 	Endpoint, P256dh, Auth string
 }
 
-// AddPushSubscription stores or refreshes a subscription.
-func (s *Store) AddPushSubscription(ctx context.Context, p PushSubscription, ua string) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth`, p.Endpoint, p.P256dh, p.Auth, truncate(ua, 200), unix(s.now()))
+// AddPushSubscription stores or refreshes a subscription of the device that
+// is signed in with the given session.
+func (s *Store) AddPushSubscription(ctx context.Context, p PushSubscription, session, ua string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at, credential_id)
+		VALUES (?, ?, ?, ?, ?, (SELECT credential_id FROM owner_sessions WHERE token_hash = ?))
+		ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, credential_id = excluded.credential_id`,
+		p.Endpoint, p.P256dh, p.Auth, truncate(ua, 200), unix(s.now()), Hash(session))
 	return err
 }
 

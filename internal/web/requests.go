@@ -51,7 +51,7 @@ func (s *Server) requestRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) powChallenge(w http.ResponseWriter, r *http.Request) {
-	if !s.formRate.allow("pow:" + clientIP(r)) {
+	if !s.formRate.allow("pow:" + rateKey(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "slow down"})
 		return
 	}
@@ -98,7 +98,7 @@ func (s *Server) screen(r *http.Request, lang string) (msg string, spam bool) {
 	if r.PostFormValue("website") != "" { // honeypot: only bots fill it
 		return "", true
 	}
-	if !s.formRate.allow("form:" + clientIP(r)) {
+	if !s.formRate.allow("form:" + rateKey(r)) {
 		return ui[lang]["err_rate"], false
 	}
 	if err := s.pow.Verify(r.PostFormValue("pow")); err != nil {
@@ -165,6 +165,13 @@ func (s *Server) requestSubmit(lang string) http.HandlerFunc {
 			s.render(w, r, http.StatusOK, "request_sent", lang, "", nil)
 			return
 		}
+		// This mail goes to an address nobody has confirmed yet. It must not
+		// carry anything the visitor typed, nor go out in bulk.
+		if !s.mailRate.allow("verify") {
+			s.log.Warn("access request refused: too many confirmation mails this hour")
+			fail(ui[lang]["err_unavailable"])
+			return
+		}
 		req := &store.Request{Lang: lang, Name: values["name"], Company: values["company"], Email: values["email"], Reason: values["reason"], Message: values["message"]}
 		tok, err := s.store.NewRequest(r.Context(), req)
 		if err != nil {
@@ -172,7 +179,7 @@ func (s *Server) requestSubmit(lang string) http.HandlerFunc {
 			return
 		}
 		link := s.cfg.Origin() + "/r/" + tok
-		body := fmt.Sprintf(ui[lang]["mail_verify_body"], req.Name, s.profile.Owner.Name, link)
+		body := fmt.Sprintf(ui[lang]["mail_verify_body"], s.profile.Owner.Name, link)
 		if err := s.mail.Send(r.Context(), mailer.Message{To: req.Email, Subject: fmt.Sprintf(ui[lang]["mail_verify_subject"], s.profile.Owner.Name), Body: body, ReplyTo: s.profile.Contact.PrivacyEmail}); err != nil {
 			s.log.Error("verify mail", "err", err)
 			fail(ui[lang]["err_unavailable"])

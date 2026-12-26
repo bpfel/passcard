@@ -64,12 +64,16 @@ func (t *ttlMap[V]) peek(k string) (V, bool) {
 	return e.v, true
 }
 
+// maxBuckets bounds a limiter's memory.
+const maxBuckets = 10000
+
 // limiter is a per-key token bucket.
 type limiter struct {
 	mu    sync.Mutex
 	rate  float64 // tokens per second
 	burst float64
 	m     map[string]*bucket
+	swept time.Time
 }
 
 type bucket struct {
@@ -85,14 +89,23 @@ func (l *limiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
-	if len(l.m) > 10000 { // bound memory under a flood
-		for k, b := range l.m {
-			if now.Sub(b.last) > 10*time.Minute {
-				delete(l.m, k)
+	b, ok := l.m[key]
+	if !ok && len(l.m) >= maxBuckets {
+		// Under a flood from many addresses: drop full buckets (they are as good
+		// as new), now and then. Newcomers that still find no room share one.
+		if now.Sub(l.swept) > 10*time.Second {
+			l.swept = now
+			for k, b := range l.m {
+				if b.tokens+now.Sub(b.last).Seconds()*l.rate >= l.burst {
+					delete(l.m, k)
+				}
 			}
 		}
+		if len(l.m) >= maxBuckets {
+			key = "overflow"
+			b, ok = l.m[key]
+		}
 	}
-	b, ok := l.m[key]
 	if !ok {
 		b = &bucket{tokens: l.burst, last: now}
 		l.m[key] = b
@@ -122,6 +135,16 @@ func clientIP(r *http.Request) string {
 				return p.String()
 			}
 		}
+	}
+	return host
+}
+
+// rateKey is the address to rate-limit by. One IPv6 customer has a whole /64
+// network, so all of it counts as one.
+func rateKey(r *http.Request) string {
+	host := clientIP(r)
+	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+		return ip.Mask(net.CIDRMask(64, 128)).String()
 	}
 	return host
 }
