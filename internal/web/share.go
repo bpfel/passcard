@@ -208,7 +208,7 @@ func (s *Server) homeStats(ctx context.Context) homeStats {
 // ownerServiceWorker keeps the Owner app usable offline: it pre-caches the
 // share pages so QR codes work without reception.
 func (s *Server) ownerServiceWorker(w http.ResponseWriter, r *http.Request) {
-	urls := append([]string{"/owner/", "/owner/share", "/owner/share/link", s.asset("style.css"), s.asset("owner.js")}, allContactURLs()...)
+	urls := append([]string{"/owner/", "/owner/share", "/owner/share/link", s.asset("style.css"), s.asset("owner.js"), "/static/plex-sans-400-latin.woff2", "/static/plex-sans-600-latin.woff2"}, allContactURLs()...)
 	urls = append(urls, s.offlineURLs(r.Context())...)
 	var version strings.Builder
 	for _, u := range urls {
