@@ -34,3 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t passcard .
+      - name: the image has root certificates (mail and push need them)
+        run: |
+          id=$(docker create passcard)
+          docker cp "$id:/etc/ssl/certs/ca-certificates.crt" certs.pem
+          docker rm "$id"
+          n=$(grep -c "BEGIN CERTIFICATE" certs.pem)
+          echo "$n certificates"
+          test "$n" -gt 50
