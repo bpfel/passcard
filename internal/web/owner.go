@@ -16,7 +16,7 @@ import (
 
 // Owner pages run a little JavaScript (passkeys, offline support, push), so
 // their CSP allows same-origin scripts. Public pages keep the stricter one.
-const ownerCSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+const ownerCSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; " +
 	"connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 const (
