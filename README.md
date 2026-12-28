@@ -82,3 +82,5 @@ Report vulnerabilities privately through GitHub's "Report a vulnerability" on th
 ## License
 
 [MIT](LICENSE)
+
+Fonts: [IBM Plex](https://github.com/IBM/plex) by IBM, under the [SIL Open Font License](internal/web/static/plex-license.txt), served by the site itself.

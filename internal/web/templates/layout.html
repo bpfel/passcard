@@ -6,6 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>{{block "title" .}}{{.Name}}{{end}}</title>
 <meta name="description" content="{{block "description" .}}{{.Name}}{{end}}">
+<link rel="preload" href="/static/plex-sans-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/plex-sans-600-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{asset "style.css"}}">
 {{if .HasAvatar}}<link rel="icon" href="/avatar.svg" type="image/svg+xml">{{end}}
 </head>

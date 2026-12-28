@@ -14,7 +14,7 @@ import (
 )
 
 // Form pages run one same-origin script (the proof-of-work spam check).
-const formCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; " +
+const formCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; " +
 	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // reasons a visitor can give, in order.
