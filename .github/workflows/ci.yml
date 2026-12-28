@@ -42,3 +42,12 @@ jobs:
           n=$(grep -c "BEGIN CERTIFICATE" certs.pem)
           echo "$n certificates"
           test "$n" -gt 50
+      - name: the container writes its daily backup, locked down like in production
+        run: |
+          docker run -d --name site --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -v "$PWD/example/content:/content:ro" -v data:/data passcard
+          for i in $(seq 1 20); do docker logs site 2>&1 | grep -q "backup written" && break; sleep 0.5; done
+          docker logs site
+          docker cp site:/data/backups backups
+          sqlite3 backups/passcard-*.sqlite3 "PRAGMA integrity_check; SELECT version FROM schema_version" | tee out.txt
+          grep -qx ok out.txt

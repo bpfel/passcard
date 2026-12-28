@@ -179,6 +179,9 @@ type Extra struct {
 	Title Text   `yaml:"title"` // label of its button on the Card
 	// Public extras are open to everyone; the others need a Pass.
 	Public bool `yaml:"public"`
+	// CV makes this extra the interactive CV: its button on the Card replaces
+	// the one to the built-in CV page, which stays at its address.
+	CV bool `yaml:"cv"`
 	// Dir is the extra's directory on disk, set at load time.
 	Dir string `yaml:"-"`
 }
@@ -371,7 +374,7 @@ func (p *Profile) validate() error {
 			}
 		}
 	}
-	ids := map[string]bool{}
+	ids, cvs := map[string]bool{}, 0
 	for i, x := range p.Extras {
 		where := fmt.Sprintf("extras[%d]", i)
 		if !extraID.MatchString(x.ID) {
@@ -382,6 +385,14 @@ func (p *Profile) validate() error {
 		}
 		ids[x.ID] = true
 		text(where+".title", x.Title, true)
+		if x.CV {
+			if cvs++; cvs > 1 {
+				add("%s.cv: only one extra can be the interactive CV", where)
+			}
+			if x.Public {
+				add("%s.cv: the CV is for Pass holders, so it cannot be public", where)
+			}
+		}
 	}
 	if pe := p.Contact.PrivacyEmail; pe != "" && !strings.Contains(pe, "@") {
 		add("contact.privacy_email: not an email address")

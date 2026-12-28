@@ -86,7 +86,7 @@ var (
 // powMax bounds the proof-of-work search: about a second in a phone browser.
 const powMax = 60000
 
-// Background runs the hourly jobs: reminders and retention. It returns when
+// Background runs the hourly jobs: reminders, retention and the daily backup. It returns when
 // ctx is done.
 func (s *Server) Background(ctx context.Context) {
 	run := func() {
@@ -95,6 +95,12 @@ func (s *Server) Background(ctx context.Context) {
 			s.log.Error("cleanup", "err", err)
 		} else if n > 0 {
 			s.log.Info("retention cleanup", "deleted", n)
+		}
+		// After the cleanup, so that a copy never holds more than it has to.
+		if path, err := s.store.Backup(ctx, s.cfg.DataDir); err != nil {
+			s.log.Error("backup", "err", err)
+		} else if path != "" {
+			s.log.Info("backup written", "file", path)
 		}
 	}
 	run()
@@ -305,6 +311,7 @@ type pageData struct {
 	Page      string
 	Holder    string      // label of the Pass in use, on Full pages
 	Extras    []extraLink // buttons on the Card
+	CVExtra   *extraLink  // the Owner's own interactive CV, on Full pages
 	LangLinks []langLink
 	Links     []content.Link // shown in the footer
 	Body      any
@@ -330,6 +337,7 @@ func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, 
 		Page:      strings.TrimSuffix(page, "_full"),
 		Links:     s.profile.Links,
 		Extras:    s.extraLinks(lang, holder != ""),
+		CVExtra:   s.cvExtra(lang, holder != ""),
 		Body:      body,
 	}
 	if len(s.profile.Languages) > 1 {

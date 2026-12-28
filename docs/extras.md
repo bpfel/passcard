@@ -18,9 +18,20 @@ extras:
   - id: hello                       # directory name; lowercase letters, digits, dashes
     title: { en: Say hello, de: Sag hallo }   # label of the button
     public: false                   # default: only Pass holders can open it
+    cv: false                       # true: this is your interactive CV, see below
 ```
 
 The example is in [`example/content/extras/hello`](../example/content/extras/hello).
+
+## Your own interactive CV
+
+With `cv: true`, an extra becomes the interactive CV: its button stands next to
+"Download CV" on a Pass holder's Card, in place of the link to the built-in CV
+page. That page stays at `/{lang}/cv`, so link to it from your extra
+(`../../cv`). Only one extra can be the CV, and it cannot be public.
+
+Downloads don't work from inside an extra. Link to the Card or the built-in CV
+page for the PDF.
 
 ## Addresses
 
