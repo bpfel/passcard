@@ -43,7 +43,7 @@ error names the field.
 | `owner.avatar` | file name | Optional. A `.txt` pixel grid (preferred: the Owner app icons are rendered from it) or an `.svg`. Grid format: see `tools/pixel2svg.py`. |
 | `links[]` | `{label, url}` | Shown in the footer. `url` must be absolute `https://`. LinkedIn and GitHub links appear as icons, others as their label. |
 | `spoken_languages[]` | `{name: Text, level: Text, flag}` | `flag` is optional (`de`, `en`, `fr`, `it`): the Card then shows a flag instead of the name. |
-| `extras[]` | `{id, title: Text, public}` | Optional pages of your own, see [extras.md](extras.md). |
+| `extras[]` | `{id, title: Text, public, cv}` | Optional pages of your own, see [extras.md](extras.md). |
 | `notfound_note` | Text | Optional text for the "not found" page, instead of the standard one. |
 | `cv[]` | section | `{title: Text, entries: [...]}` |
 | `cv[].entries[]` | entry | `title`, `org`, `place`, `from`, `to` (omit: ongoing), `summary`, `highlight` (shown on the Card), `details` (Full only), `url` (optional https link on the title) |

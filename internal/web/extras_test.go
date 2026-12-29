@@ -124,3 +124,25 @@ func TestExtraEvents(t *testing.T) {
 		t.Errorf("log: %v", got)
 	}
 }
+
+// An extra marked as the CV takes the place of the built-in page's button.
+func TestExtraAsCV(t *testing.T) {
+	s := newTestSite(t)
+	h, holder := s.Handler(), asHolder(t, s)
+	const own, builtin = `href="/en/x/hello/"`, `href="/en/cv"`
+	card := get(t, holder, "/en/").Body.String()
+	if !strings.Contains(card, `class="button" `+own) || !strings.Contains(card, builtin) {
+		t.Error("an ordinary extra should stand beside the built-in CV")
+	}
+	s.profile.Extras[0].CV = true
+	card = get(t, holder, "/en/").Body.String()
+	if strings.Count(card, own) != 1 || !strings.Contains(card, `class="button primary" `+own) || strings.Contains(card, builtin) {
+		t.Error("the CV extra should replace the built-in CV's button")
+	}
+	if strings.Contains(get(t, h, "/en/").Body.String(), own) {
+		t.Error("public card links to the CV extra")
+	}
+	if get(t, holder, "/en/cv").Code != http.StatusOK {
+		t.Error("the built-in CV should stay at its address")
+	}
+}

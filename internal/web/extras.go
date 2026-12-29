@@ -18,15 +18,27 @@ type extraLink struct {
 	Title, Href string
 }
 
-// extraLinks lists the extras this visitor may open.
+// extraLinks lists the extras this visitor may open, except the interactive
+// CV, which has its own button.
 func (s *Server) extraLinks(lang string, holder bool) []extraLink {
 	var out []extraLink
 	for _, x := range s.profile.Extras {
-		if x.Public || holder {
+		if !x.CV && (x.Public || holder) {
 			out = append(out, extraLink{Title: x.Title.In(lang), Href: extraPath(lang, x.ID)})
 		}
 	}
 	return out
+}
+
+// cvExtra is the extra that serves as the interactive CV, or nil: then the
+// built-in CV page is the interactive one.
+func (s *Server) cvExtra(lang string, holder bool) *extraLink {
+	for _, x := range s.profile.Extras {
+		if x.CV && holder {
+			return &extraLink{Title: x.Title.In(lang), Href: extraPath(lang, x.ID)}
+		}
+	}
+	return nil
 }
 
 func extraPath(lang, id string) string { return "/" + lang + "/x/" + id + "/" }

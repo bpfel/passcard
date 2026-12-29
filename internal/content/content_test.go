@@ -76,6 +76,8 @@ owner: { headline: h }
 		"extra without page":               {minimal + "extras: [{ id: toy, title: T }]\n", "extras/toy/index.html"},
 		"extra bad id":                     {minimal + "extras: [{ id: ../x, title: T }]\n", "extras[0].id"},
 		"extra without title":              {minimal + "extras: [{ id: toy }]\n", "extras[0].title"},
+		"public CV":                        {minimal + "extras: [{ id: toy, title: T, cv: true, public: true }]\n", "cannot be public"},
+		"two CVs":                          {minimal + "extras: [{ id: a, title: T, cv: true }, { id: b, title: T, cv: true }]\n", "only one extra"},
 		"javascript link":                  {minimal + "links: [{ label: L, url: 'javascript:alert(1)' }]\n", "absolute https URL"},
 		"avatar traversal": {`
 languages: [en]
