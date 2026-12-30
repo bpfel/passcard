@@ -162,6 +162,16 @@ main:has(.hero) { padding-top: 0; }
 /* ---- Small pages: the same opening, with a form or a way on ---- */
 .hero.page h1 { font-size: clamp(2.5rem, 9vw, 4.6rem); line-height: 1; letter-spacing: -.045em; }
 .hero.page .bio { max-width: 28em; }
+.hero.terms { align-items: start; padding-top: 1.5rem; }
+.hero.terms ol { margin: 0 0 1.2rem; padding-left: 1.3rem; }
+.hero.terms li { padding-left: .3rem; }
+.hero.terms li + li { margin-top: .7rem; }
+.hero.terms li::marker { color: var(--accent); font-weight: 600; }
+.hero.terms .actions { margin-top: 1.4rem; }
+.hero.terms .panel > :last-child { margin: 1rem 0 0; }
+@media (min-width: 56rem) { .hero.terms { grid-template-columns: 1fr 1.15fr; } }
+.agreed .wording { white-space: pre-line; font-size: .9rem; }
+.agreed summary { cursor: pointer; padding: .4rem 0; }
 .hero.form { align-items: start; }
 .hero.form .floor { height: 20rem; }
 .hero .notice { margin: 1.5rem 0 0; }

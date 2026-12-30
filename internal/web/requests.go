@@ -295,11 +295,16 @@ func (s *Server) contactSubmit(lang string) http.HandlerFunc {
 }
 
 type privacyPage struct {
+	KeepYears         int // proof of the terms; 0: no terms
 	Controller, Email string
 }
 
 func (s *Server) privacy(lang string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s.render(w, r, http.StatusOK, "privacy", lang, "/privacy", privacyPage{Controller: s.profile.Owner.Name, Email: s.profile.Contact.PrivacyEmail})
+		p := privacyPage{Controller: s.profile.Owner.Name, Email: s.profile.Contact.PrivacyEmail}
+		if t := s.profile.Terms; t != nil {
+			p.KeepYears = t.KeepYears
+		}
+		s.render(w, r, http.StatusOK, "privacy", lang, "/privacy", p)
 	}
 }

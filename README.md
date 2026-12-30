@@ -5,6 +5,7 @@ A self-hosted digital business card with tiered access.
 - **Card**: a public, minimal page about one person, at their own address, in several languages.
 - **Owner app** (`/owner/`): an installable PWA, signed in with passkeys only. It shows the Contact Card and the Card link as QR codes, and works offline.
 - **Full** tier: contact details and the CV (also as PDF), only for holders of a **Pass**. A Pass is a personal, revocable link (`/p/…`), labelled by the Owner. Every device and visit is logged.
+- **Terms** (optional): a short agreement of your own that visitors accept before a Pass opens anything, with proof of who agreed to which wording. See [docs/content-format.md](docs/content-format.md#terms).
 - **Access Requests**: visitors ask for Full access with a reason, name, company and email. The email is confirmed by magic link; the Owner approves in the app, which emails a Pass. A decline sends nothing.
 - **Messages**: a "talk to the developer" contact form, and a privacy page.
 - **Spam protection without third parties**: a proof-of-work check in the browser (about a second, no cookies), a honeypot field and rate limits.

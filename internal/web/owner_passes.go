@@ -147,6 +147,11 @@ type passPage struct {
 	Events    []eventRow
 	Active    bool
 	Pooled    bool
+	Agreed    []agreedRow
+}
+
+type agreedRow struct {
+	When, Agent, Place, Lang, Label, Wording, Keep string
 }
 
 type deviceRow struct {
@@ -200,6 +205,14 @@ func (s *Server) passPage(r *http.Request, p *store.Pass) (*passPage, error) {
 		num[d.ID] = i + 1
 		page.Devices = append(page.Devices, deviceRow{N: i + 1, Agent: describeAgent(d.UserAgent), Place: d.Place,
 			First: d.FirstSeen.Format("2 Jan 2006 15:04"), Last: ago(s.store.Now(), d.LastSeen)})
+	}
+	agreed, err := s.store.PassAgreements(r.Context(), p.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range agreed {
+		page.Agreed = append(page.Agreed, agreedRow{When: a.At.Format("2 Jan 2006 15:04"), Agent: describeAgent(a.UserAgent), Place: a.Place,
+			Lang: a.Lang, Label: a.Label, Wording: a.Wording, Keep: a.KeepUntil.Format("2 Jan 2006")})
 	}
 	events, err := s.store.PassEvents(r.Context(), p.ID, 200)
 	if err != nil {
@@ -319,6 +332,9 @@ func describeEvent(e store.Event) string {
 		}
 		return "Viewed the card"
 	case "download":
+		if e.Detail == "contact.vcf" {
+			return "Saved the contact"
+		}
 		return "Downloaded the CV PDF"
 	case "extra":
 		return e.Detail

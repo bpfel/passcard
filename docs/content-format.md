@@ -44,10 +44,27 @@ error names the field.
 | `spoken_languages[]` | `{name: Text, level: Text, flag}` | `flag` is optional (`de`, `en`, `fr`, `it`): the Card then shows a flag instead of the name. |
 | `extras[]` | `{id, title: Text, image, public, cv}` | Optional pages of your own, see [extras.md](extras.md). |
 | `notfound_note` | Text | Optional text for the "not found" page, instead of the standard one. |
+| `terms` | see below | Optional. What a visitor agrees to before a Pass opens anything. |
 | `cv[]` | section | `{title: Text, entries: [...]}` |
 | `cv[].entries[]` | entry | `title`, `org`, `place`, `from`, `to` (omit: ongoing), `summary`, `highlight` (shown on the Card), `details` (Full only), `url` (optional https link on the title) |
 | `cv_pdf` | translatable file name | Optional. A PDF in the content directory, downloadable by Pass holders only: one for all languages, or one per language (`{ en: cv-en.pdf, de: cv-de.pdf }`). |
 | `cv_pdf_name` | translatable | File name for the download (default `CV.pdf`). |
+
+### Terms
+
+With `terms`, a Pass link first shows a page with your terms, such as a confidentiality agreement. Nothing opens, and nothing about the Pass is stored, until the visitor presses the button. Each device is asked once, again after a year, and again whenever the wording changes.
+
+```yaml
+terms:
+  title: { en: Before you come in, de: Bevor du eintrittst }
+  intro: { en: "…", de: "…" }
+  points: [ { en: "…", de: "…" } ]   # numbered
+  notes: [ { en: "…", de: "…" } ]    # paragraphs below
+  agree: { en: I agree, de: Einverstanden }   # the button
+  keep_years: 4                      # how long the proof is kept, 1 to 20
+```
+
+The proof (time, Pass and label, device, rough place, language, exact wording) is on the Pass's page in the Owner app. It is kept apart from the Pass's log, and the privacy notice mentions it. The engine gives no legal advice: have your wording checked.
 
 ### CV entries
 

@@ -39,6 +39,8 @@ type Profile struct {
 	CV        []Section `yaml:"cv"`
 	// NotFoundNote optionally replaces the text of the "not found" page.
 	NotFoundNote Text `yaml:"notfound_note"`
+	// Terms, if set, must be agreed to before a Pass opens anything.
+	Terms *Terms `yaml:"terms"`
 	// Extras are the Owner's own pages, see docs/extras.md.
 	Extras []Extra `yaml:"extras"`
 	// Contact is never shown on Public pages: it feeds Full and Contact Cards.
@@ -328,6 +330,20 @@ func (p *Profile) validate() error {
 	text("owner.bio", p.Owner.Bio, false)
 
 	text("notfound_note", p.NotFoundNote, false)
+	if t := p.Terms; t != nil {
+		text("terms.title", t.Title, true)
+		text("terms.intro", t.Intro, true)
+		for i, x := range t.Points {
+			text(fmt.Sprintf("terms.points[%d]", i), x, true)
+		}
+		for i, x := range t.Notes {
+			text(fmt.Sprintf("terms.notes[%d]", i), x, true)
+		}
+		text("terms.agree", t.Agree, true)
+		if t.KeepYears < 1 || t.KeepYears > 20 {
+			add("terms.keep_years: must be from 1 to 20")
+		}
+	}
 
 	for i, l := range p.Links {
 		where := fmt.Sprintf("links[%d]", i)

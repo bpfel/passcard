@@ -78,7 +78,7 @@ type notifier interface {
 
 // public and owner page templates, each parsed with its layout.
 var (
-	publicPages = []string{"card", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy"}
+	publicPages = []string{"card", "notfound", "pass_invalid", "terms", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy"}
 	fullPages   = map[string]string{"card_full": "card", "cv_full": "cv"}
 	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool", "owner_inbox", "owner_request", "owner_stats"}
 )
@@ -237,11 +237,13 @@ func (s *Server) Handler() http.Handler {
 	for _, lang := range s.profile.Languages {
 		mux.HandleFunc("GET /"+lang+"/{$}", s.card(lang))
 		mux.HandleFunc("GET /"+lang+"/cv", s.cv(lang))
+		mux.HandleFunc("GET /"+lang+"/terms", s.readTerms(lang))
 		mux.HandleFunc("GET /"+lang+"/cv.pdf", s.cvPDF(lang))
 		mux.HandleFunc("GET /"+lang+"/contact.vcf", s.contactVCF(lang))
 		mux.Handle("/"+lang+"/x/", s.extraMux)
 	}
 	mux.HandleFunc("GET /p/{token}", s.openPass)
+	mux.HandleFunc("POST /p/{token}", s.openPass)
 	s.requestRoutes(mux)
 	s.ownerRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -296,6 +298,7 @@ type pageData struct {
 	T         map[string]string
 	Name      string
 	Page      string
+	Terms     bool        // there are terms to agree to
 	Holder    string      // label of the Pass in use, on Full pages
 	Extras    []extraLink // buttons on the Card, tiles in Full
 	CVExtra   *extraLink  // the Owner's own interactive CV, on Full pages
@@ -317,6 +320,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any, holder string) {
 	data := pageData{
 		Holder:  holder,
+		Terms:   s.profile.Terms != nil,
 		Lang:    lang,
 		T:       ui[lang],
 		Name:    s.profile.Owner.Name,
@@ -328,7 +332,11 @@ func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, 
 	}
 	if len(s.profile.Languages) > 1 {
 		for _, l := range s.profile.Languages {
-			data.LangLinks = append(data.LangLinks, langLink{Lang: l, Href: "/" + l + "/" + strings.TrimPrefix(suffix, "/"), Current: l == lang})
+			href := "/" + l + "/" + strings.TrimPrefix(suffix, "/")
+			if page == "terms" && suffix == "" { // the address of a Pass has no language
+				href = "?lang=" + l
+			}
+			data.LangLinks = append(data.LangLinks, langLink{Lang: l, Href: href, Current: l == lang})
 		}
 	}
 	var buf bytes.Buffer

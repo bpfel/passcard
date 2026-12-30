@@ -211,8 +211,8 @@ type Visit struct {
 
 // OpenPass records a Pass link being opened on a new device and returns a
 // device session. A pooled Pass leaves the pool on first use and starts its
-// in-person expiry.
-func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent, place string) (*Visit, error) {
+// in-person expiry. a is what the visitor agreed to, or nil without terms.
+func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent, place string, a *Agreement) (*Visit, error) {
 	now := s.now()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -250,6 +250,11 @@ func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent, place string) 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO events (pass_id, device_id, at, kind, place) VALUES (?, ?, ?, 'open', ?)`, p.ID, devID, unix(now), truncate(place, 80)); err != nil {
 		return nil, err
 	}
+	if a != nil {
+		if err := agree(ctx, tx, p, devID, *a, now); err != nil {
+			return nil, err
+		}
+	}
 	var n int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM devices WHERE pass_id = ?`, p.ID).Scan(&n); err != nil {
 		return nil, err
@@ -268,6 +273,8 @@ func (s *Store) OpenPass(ctx context.Context, p *Pass, userAgent, place string) 
 type Holder struct {
 	Pass     *Pass
 	DeviceID int64
+	Agreed   string // version of the terms agreed to on this device
+	AgreedAt time.Time
 }
 
 // HolderBySession resolves a device session cookie. It returns nil if the
@@ -277,7 +284,9 @@ func (s *Store) HolderBySession(ctx context.Context, session string) (*Holder, e
 		return nil, nil
 	}
 	var passID, devID int64
-	err := s.db.QueryRowContext(ctx, `SELECT pass_id, id FROM devices WHERE session_hash = ?`, Hash(session)).Scan(&passID, &devID)
+	var agreed string
+	var agreedAt int64
+	err := s.db.QueryRowContext(ctx, `SELECT pass_id, id, agreed, agreed_at FROM devices WHERE session_hash = ?`, Hash(session)).Scan(&passID, &devID, &agreed, &agreedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -291,7 +300,7 @@ func (s *Store) HolderBySession(ctx context.Context, session string) (*Holder, e
 	if !p.Valid(s.now()) {
 		return nil, nil
 	}
-	return &Holder{Pass: p, DeviceID: devID}, nil
+	return &Holder{Pass: p, DeviceID: devID, Agreed: agreed, AgreedAt: time.Unix(agreedAt, 0)}, nil
 }
 
 // Record logs what a Pass holder did, up to MaxEventsPerDay.

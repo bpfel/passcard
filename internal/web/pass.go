@@ -22,8 +22,18 @@ const passCookie = "pass"
 // expiring the Pass ends Full immediately regardless.
 const passCookieTTL = 365 * 24 * time.Hour
 
-// holder returns the Pass holder behind the request, or nil.
+// holder returns the Pass holder behind the request, or nil. With terms, only
+// a device that agreed to their current wording counts.
 func (s *Server) holder(r *http.Request) *store.Holder {
+	if h := s.device(r); h != nil && s.agreed(h) {
+		return h
+	}
+	return nil
+}
+
+// device returns the Pass this device carries, agreed to the terms or not. For
+// anything in Full, use holder.
+func (s *Server) device(r *http.Request) *store.Holder {
 	h, err := s.store.HolderBySession(r.Context(), s.cookie(r, passCookie))
 	if err != nil {
 		s.log.Error("pass session", "err", err)
@@ -43,7 +53,9 @@ func (s *Server) record(r *http.Request, h *store.Holder, kind, detail string) {
 	}
 }
 
-// openPass handles /p/{token}: the link inside every Pass.
+// openPass handles /p/{token}: the link inside every Pass. If the Owner has
+// terms, GET shows them and POST agrees to them; until then nothing is opened,
+// stored or logged.
 func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	lang := negotiate(r.Header.Get("Accept-Language"), s.profile.Languages)
 	w.Header().Set("Cache-Control", "no-store")
@@ -68,12 +80,31 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	lang = s.queryLang(r, lang)
+	h := s.device(r)
+	if h != nil && h.Pass.ID != p.ID {
+		h = nil
+	}
 	// Re-opening the link on a device that already holds this Pass changes nothing.
-	if h := s.holder(r); h != nil && h.Pass.ID == p.ID {
+	if h != nil && s.agreed(h) {
 		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
 		return
 	}
-	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)))
+	var a *store.Agreement
+	if s.profile.Terms != nil {
+		if a = s.agreement(w, r, lang); a == nil {
+			return
+		}
+	}
+	if h != nil { // new wording on a known device
+		if err := s.store.Agree(r.Context(), h, *a); err != nil {
+			s.fail(w, err)
+			return
+		}
+		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
+		return
+	}
+	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)), a)
 	if errors.Is(err, store.ErrTooMany) {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
@@ -159,7 +190,11 @@ func (s *Server) card(lang string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Vary", "Cookie")
 		// ?public shows the Card as everyone else sees it.
-		if h := s.holder(r); h != nil && !r.URL.Query().Has("public") {
+		asPublic := r.URL.Query().Has("public")
+		if !asPublic && s.askTerms(w, r, lang) {
+			return
+		}
+		if h := s.holder(r); h != nil && !asPublic {
 			s.record(r, h, "view", lang)
 			qr, err := share.QRSVG(share.VCard(s.holderCard()))
 			if err != nil {
@@ -187,6 +222,9 @@ func (s *Server) holdersOnly(lang string, next func(http.ResponseWriter, *http.R
 		w.Header().Set("Vary", "Cookie")
 		w.Header().Set("Cache-Control", "private, no-store")
 		w.Header().Set("X-Robots-Tag", "noindex")
+		if s.askTerms(w, r, lang) {
+			return
+		}
 		h := s.holder(r)
 		if h == nil {
 			http.Redirect(w, r, "/"+lang+"/request", http.StatusSeeOther)
