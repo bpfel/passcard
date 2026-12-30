@@ -53,6 +53,8 @@ type Profile struct {
 
 	// PhotoBytes holds the Owner's photo, read at load time.
 	PhotoBytes []byte `yaml:"-"`
+	// PhotoPhoneBytes holds the one for phones.
+	PhotoPhoneBytes []byte `yaml:"-"`
 	// CVPDFBytes holds the CV PDF by language, read at load time.
 	CVPDFBytes map[string][]byte `yaml:"-"`
 }
@@ -113,6 +115,8 @@ type Owner struct {
 	// Photo is a .jpg, .png or .webp inside the content directory. It is
 	// shown on the Card in Full and is never Public.
 	Photo string `yaml:"photo"`
+	// PhotoPhone is the same in 4:5, for phones. Optional.
+	PhotoPhone string `yaml:"photo_phone"`
 }
 
 // Link is an outbound link shown in the footer of public pages.
@@ -205,7 +209,15 @@ func Load(dir string) (*Profile, error) {
 		return nil, fmt.Errorf("invalid %s: %w", ProfileFile, err)
 	}
 	if p.Owner.Photo != "" {
-		if err := p.readPhoto(dir); err != nil {
+		if p.PhotoBytes, err = readPhoto(dir, "owner.photo", p.Owner.Photo); err != nil {
+			return nil, err
+		}
+	}
+	if p.Owner.PhotoPhone != "" {
+		if p.Owner.Photo == "" {
+			return nil, errors.New("owner.photo_phone needs owner.photo beside it")
+		}
+		if p.PhotoPhoneBytes, err = readPhoto(dir, "owner.photo_phone", p.Owner.PhotoPhone); err != nil {
 			return nil, err
 		}
 	}
@@ -254,18 +266,17 @@ func (p *Profile) readCVPDF(dir string) error {
 	return nil
 }
 
-func (p *Profile) readPhoto(dir string) error {
-	switch strings.ToLower(filepath.Ext(p.Owner.Photo)) {
+func readPhoto(dir, field, name string) ([]byte, error) {
+	switch strings.ToLower(filepath.Ext(name)) {
 	case ".jpg", ".jpeg", ".png", ".webp":
 	default:
-		return fmt.Errorf("owner.photo must be a .jpg, .png or .webp file, got %q", p.Owner.Photo)
+		return nil, fmt.Errorf("%s must be a .jpg, .png or .webp file, got %q", field, name)
 	}
-	b, err := readInside(dir, p.Owner.Photo)
+	b, err := readInside(dir, name)
 	if err != nil {
-		return fmt.Errorf("owner.photo: %w", err)
+		return nil, fmt.Errorf("%s: %w", field, err)
 	}
-	p.PhotoBytes = b
-	return nil
+	return b, nil
 }
 
 // readInside reads a file anywhere below dir. Nothing leads out of it, not

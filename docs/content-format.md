@@ -40,6 +40,7 @@ error names the field.
 | `owner.location` | Text | Optional. Keep it at region level. |
 | `owner.bio` | Text | Optional. Two sentences work best. |
 | `owner.photo` | file path | Optional. A `.jpg`, `.png` or `.webp` anywhere in the content directory, about 1600 pixels wide. Shown on a Pass holder's Card. Never public; the Public Card shows no picture. |
+| `owner.photo_phone` | file path | Optional. The same photo in 4:5, about 900 pixels wide: phones show it instead. |
 | `links[]` | `{label, url}` | Shown in the footer. `url` must be absolute `https://`. LinkedIn and GitHub links appear as icons, others as their label. |
 | `spoken_languages[]` | `{name: Text, level: Text, flag}` | `flag` is optional (`de`, `en`, `fr`, `it`): the Card then shows a flag instead of the name. |
 | `extras[]` | `{id, title: Text, image, public, cv}` | Optional pages of your own, see [extras.md](extras.md). |
