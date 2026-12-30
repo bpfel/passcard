@@ -8,7 +8,7 @@
 </dl>
 {{if eq .Status "pending"}}
 <form method="post" action="/owner/inbox/requests/{{.ID}}/approve" class="inline"><button class="primary">Approve and email a Pass</button></form>
-<form method="post" action="/owner/inbox/requests/{{.ID}}/decline" class="inline"><button>Decline</button></form>
+<form method="post" action="/owner/inbox/requests/{{.ID}}/decline" data-confirm="Decline this request?" class="inline"><button>Decline</button></form>
 <p class="small">Declining sends nothing. The request is deleted after 90 days.</p>
 {{else if .PassID}}
 <p><a href="/owner/passes/{{.PassID}}">Open the Pass →</a></p>

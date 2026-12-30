@@ -57,7 +57,7 @@ func (s *Server) record(r *http.Request, h *store.Holder, kind, detail string) {
 // terms, GET shows them and POST agrees to them; until then nothing is opened,
 // stored or logged.
 func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
-	lang := negotiate(r.Header.Get("Accept-Language"), s.profile.Languages)
+	lang := s.queryLang(r, negotiate(r.Header.Get("Accept-Language"), s.profile.Languages))
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer") // never leak the token onwards
 	if !s.passRate.allow("open:" + rateKey(r)) {
@@ -80,7 +80,6 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	lang = s.queryLang(r, lang)
 	h := s.device(r)
 	if h != nil && h.Pass.ID != p.ID {
 		h = nil

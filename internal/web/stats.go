@@ -45,7 +45,13 @@ func (s *Server) countView(r *http.Request, page, lang string, full bool) {
 	s.count(r, "view:"+tier+":"+page+":"+lang)
 	if ref := r.Referer(); ref != "" && (page == "card" || page == "cv") {
 		if u, err := url.Parse(ref); err == nil && u.Hostname() != "" && u.Hostname() != s.cfg.BaseURL.Hostname() {
-			s.count(r, "ref:"+strings.TrimPrefix(u.Hostname(), "www."))
+			prefix := "ref:"
+			if isBot(r.UserAgent()) {
+				prefix = "bot:ref:"
+			}
+			if err := s.store.CountSite(r.Context(), prefix, strings.TrimPrefix(u.Hostname(), "www.")); err != nil {
+				s.log.Error("count", "err", err)
+			}
 		}
 	}
 }

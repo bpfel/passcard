@@ -27,7 +27,16 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	return OpenFile(filepath.Join(dir, "passcard.sqlite3"))
+	file := filepath.Join(dir, "passcard.sqlite3")
+	s, err := OpenFile(file)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(file, 0o600); err != nil { // it holds names, messages and Pass links
+		s.Close()
+		return nil, err
+	}
+	return s, nil
 }
 
 // OpenFile opens a database file (":memory:" works for tests).

@@ -125,9 +125,9 @@ func (s *Store) ValidOwnerSession(ctx context.Context, token string) (bool, erro
 	return s.now().Unix() < exp, nil
 }
 
-// EndOwnerSession signs a device out.
+// EndOwnerSession signs a device out and stops its notifications.
 func (s *Store) EndOwnerSession(ctx context.Context, token string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM owner_sessions WHERE token_hash = ?`, Hash(token))
+	_, err := s.db.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE session_hash = ?; DELETE FROM owner_sessions WHERE token_hash = ?`, Hash(token), Hash(token))
 	return err
 }
 

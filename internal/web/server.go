@@ -59,6 +59,8 @@ type Server struct {
 	passRate  *limiter
 	formRate  *limiter
 	mailRate  *limiter // confirmation mails, all visitors together
+	askRate   *limiter // access requests per visitor
+	writeRate *limiter // contact messages per visitor
 	extraRate *limiter
 	extraMux  *http.ServeMux // the Owner's own pages
 	mail      mail.Sender
@@ -94,6 +96,9 @@ const powMax = 60000
 func (s *Server) Background(ctx context.Context) {
 	run := func() {
 		s.push.Remind(ctx)
+		for _, l := range []*limiter{s.authRate, s.passRate, s.formRate, s.askRate, s.writeRate, s.extraRate} {
+			l.sweep()
+		}
 		if n, err := s.store.Cleanup(ctx); err != nil {
 			s.log.Error("cleanup", "err", err)
 		} else if n > 0 {
@@ -136,6 +141,8 @@ func New(d Deps) (*Server, error) {
 		passRate:  newLimiter(30, 30),
 		formRate:  newLimiter(5, 10),
 		mailRate:  newLimiter(1, 30),
+		askRate:   newLimiter(5.0/60, 5),
+		writeRate: newLimiter(10.0/(24*60), 10),
 		extraRate: newLimiter(30, 60),
 		extraMux:  http.NewServeMux(),
 		mail:      d.Mail,
@@ -281,7 +288,7 @@ func (s *Server) root(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request, lang string) {
 	_, suffix, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), lang+"/")
-	s.render(w, r, http.StatusNotFound, "notfound", lang, suffix, s.profile.NotFoundNote.In(lang))
+	s.renderEither(w, r, http.StatusNotFound, "notfound", lang, suffix, s.profile.NotFoundNote.In(lang))
 }
 
 // pathLang is the language an address starts with, or else the visitor's.
@@ -320,6 +327,18 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	s.renderWith(w, r, status, page, lang, suffix, body, "")
 }
 
+// renderEither shows a page anyone may read. Pass holders keep their banner
+// and links on it.
+func (s *Server) renderEither(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any) {
+	w.Header().Set("Vary", "Cookie")
+	label := ""
+	if h := s.holder(r); h != nil {
+		label = h.Pass.DisplayLabel()
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
+	s.renderWith(w, r, status, page, lang, suffix, body, label)
+}
+
 func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any, holder string) {
 	data := pageData{
 		Holder:  holder,
@@ -336,7 +355,7 @@ func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, 
 	if len(s.profile.Languages) > 1 {
 		for _, l := range s.profile.Languages {
 			href := "/" + l + "/" + strings.TrimPrefix(suffix, "/")
-			if page == "terms" && suffix == "" { // the address of a Pass has no language
+			if (page == "terms" || page == "pass_invalid") && suffix == "" { // the address of a Pass has no language
 				href = "?lang=" + l
 			}
 			data.LangLinks = append(data.LangLinks, langLink{Lang: l, Href: href, Current: l == lang})

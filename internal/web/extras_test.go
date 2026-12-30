@@ -41,7 +41,7 @@ func TestExtraNeedsPass(t *testing.T) {
 	if rec := get(t, holder, "/en/x/hello/hello.js"); rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
 		t.Errorf("script: %d %s", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	for _, f := range []string{"nope", "../../profile.yaml", "%2e%2e/%2e%2e/profile.yaml", "."} {
+	for _, f := range []string{"nope", ".git/config", "../../profile.yaml", "%2e%2e/%2e%2e/profile.yaml", "."} {
 		if rec := get(t, holder, "/en/x/hello/"+f); strings.Contains(rec.Body.String(), "Jane Doe\n") || rec.Code == 200 {
 			t.Errorf("%q: %d", f, rec.Code)
 		}

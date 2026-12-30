@@ -293,3 +293,37 @@ func TestPhoto(t *testing.T) {
 		t.Error("offers a photo that is not there")
 	}
 }
+
+// A holder reading the privacy page still looks signed in; nobody else's copy
+// of the page may carry their name.
+func TestHolderKeepsBannerOnPublicPages(t *testing.T) {
+	s := newTestSite(t)
+	h := asHolder(t, s)
+	for path, code := range map[string]int{"/en/privacy": 200, "/en/nothing-here": 404} {
+		w := get(t, h, path)
+		if w.Code != code || !strings.Contains(w.Body.String(), "full-banner") || w.Header().Get("Cache-Control") != "private, no-store" {
+			t.Errorf("%s as holder: %d %q", path, w.Code, w.Header().Get("Cache-Control"))
+		}
+		if w := get(t, s.Handler(), path); strings.Contains(w.Body.String(), "full-banner") {
+			t.Errorf("%s shows a holder to the public", path)
+		}
+	}
+}
+
+func TestInvalidPassKeepsLanguage(t *testing.T) {
+	w := get(t, newTestServer(t), "/p/nope?lang=de", "Accept-Language", "en")
+	if w.Code != http.StatusNotFound || w.Header().Get("Content-Language") != "de" || !strings.Contains(w.Body.String(), `href="?lang=en"`) {
+		t.Errorf("%d %q", w.Code, w.Header().Get("Content-Language"))
+	}
+}
+
+func TestNewPassKeepsInputOnError(t *testing.T) {
+	s := newTestSite(t)
+	w := do(t, s.Handler(), "POST", "/owner/passes", url.Values{"label": {" "}, "company": {"Acme"}, "note": {"met at a fair"}, "kind": {"application"}, "expires": {"90d"}}, signedIn(t, s))
+	b := w.Body.String()
+	for _, want := range []string{`value="Acme"`, "met at a fair", `value="90d" selected`, `value="application" selected`} {
+		if !strings.Contains(b, want) {
+			t.Errorf("missing %s (%d)", want, w.Code)
+		}
+	}
+}

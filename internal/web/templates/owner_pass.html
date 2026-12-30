@@ -16,19 +16,19 @@
 {{else}}<p class="small">Nothing yet.</p>{{end}}
 <h2>Edit</h2>
 <form method="post" action="/owner/passes/{{.Pass.ID}}" class="stack">
-  <label>Label <input name="label" value="{{.Raw.Label}}" maxlength="120"{{if .Pooled}} placeholder="Who did you give it to?"{{end}}></label>
+  <label>Label <input name="label" value="{{.Raw.Label}}" maxlength="120"{{if .Pooled}} placeholder="Who did you give it to?"{{else}} required{{end}}></label>
   <label>Company <span class="small">optional; extras may show it to the visitor</span> <input name="company" value="{{.Raw.Company}}" maxlength="120"></label>
   <label>Note <textarea name="note" rows="2" maxlength="500">{{.Note}}</textarea></label>
-  <label>Expiry
+  {{if eq .Pass.Status "revoked"}}<input type="hidden" name="expires" value="keep">{{else}}<label>Expiry
     <select name="expires">
       <option value="keep" selected>Keep{{if .Expires}} ({{.Expires}}){{else}} (never){{end}}</option>
       <option value="never">Never</option><option value="30d">In 30 days</option><option value="90d">In 90 days</option><option value="1y">In a year</option>
     </select>
-  </label>
+  </label>{{end}}
   <button>Save</button>
 </form>
 {{if .Active}}
-<form method="post" action="/owner/passes/{{.Pass.ID}}/revoke" class="revoke">
+<form method="post" action="/owner/passes/{{.Pass.ID}}/revoke" data-confirm="Revoke this Pass? It cannot be undone." class="revoke">
   <button class="danger">Revoke this Pass now</button> <span class="small">Ends Full access on every device. Cannot be undone.</span>
 </form>
 {{end}}

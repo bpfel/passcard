@@ -42,7 +42,7 @@ func (s *Server) readTerms(lang string) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("X-Robots-Tag", "noindex")
-		s.render(w, r, http.StatusOK, "terms", lang, "/terms", termsPage{Terms: s.profile.Terms, Read: true})
+		s.renderEither(w, r, http.StatusOK, "terms", lang, "/terms", termsPage{Terms: s.profile.Terms, Read: true})
 	}
 }
 

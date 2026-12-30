@@ -85,6 +85,12 @@ document.addEventListener("click", (e) => {
     .finally(() => { btn.disabled = false; });
 });
 
+// What cannot be undone asks first.
+document.addEventListener("submit", (e) => {
+  const question = e.target.dataset.confirm;
+  if (question && !window.confirm(question)) e.preventDefault();
+});
+
 // Remember the last Contact Card choice, so "Share" opens it directly.
 document.addEventListener("DOMContentLoaded", () => {
   const remembered = document.querySelector("[data-remember-share]");
@@ -106,6 +112,7 @@ const pushKey = (s) => {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
 async function pushSetup() {
+  const save = (sub) => fetch("/owner/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
   const on = document.querySelector("[data-push=enable]");
   const test = document.querySelector("[data-push=test]");
   const state = document.querySelector(".push-state");
@@ -116,12 +123,15 @@ async function pushSetup() {
     test.hidden = !sub;
     state.textContent = sub ? "Notifications are on for this device." : "";
   };
-  show(await reg.pushManager.getSubscription());
+  const have = await reg.pushManager.getSubscription();
+  // The server forgets a device that signed out. Tell it again after the next sign-in.
+  if (have) await save(have).catch(() => {});
+  show(have);
   on.addEventListener("click", async () => {
     try {
       const { key } = await fetch("/owner/api/push/key").then((r) => r.json());
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey(key) });
-      const res = await fetch("/owner/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+      const res = await save(sub);
       if (!res.ok) throw new Error("could not save the subscription");
       show(sub);
     } catch (err) {
