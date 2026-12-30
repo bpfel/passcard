@@ -13,6 +13,7 @@ type Card struct {
 	Mobile, Email string
 	Work          *content.WorkContact
 	HasPDF        bool
+	HasPhoto      bool
 	HolderLabel   string
 }
 
@@ -45,6 +46,7 @@ func NewCard(p *content.Profile, lang, holder string) Card {
 		Email:       p.Contact.Private.Email,
 		Work:        p.Contact.Work,
 		HasPDF:      len(p.CVPDFBytes[lang]) > 0,
+		HasPhoto:    len(p.PhotoBytes) > 0,
 		HolderLabel: holder,
 	}
 }

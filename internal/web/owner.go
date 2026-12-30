@@ -555,8 +555,8 @@ func (s *Server) ownerManifest(w http.ResponseWriter, r *http.Request) {
 		"start_url":        "/owner/",
 		"scope":            "/owner/",
 		"display":          "standalone",
-		"background_color": "#121212",
-		"theme_color":      "#c71c49",
+		"background_color": "#06161d",
+		"theme_color":      "#0b2530",
 		"icons":            icons,
 	})
 }

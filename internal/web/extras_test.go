@@ -25,7 +25,7 @@ func TestExtraNeedsPass(t *testing.T) {
 	if strings.Contains(get(t, h, "/en/").Body.String(), "/x/hello/") {
 		t.Error("public card links to a Pass-only extra")
 	}
-	if !strings.Contains(get(t, holder, "/de/").Body.String(), `href="/de/x/hello/">Sag hallo</a>`) {
+	if !strings.Contains(get(t, holder, "/de/").Body.String(), `href="/de/x/hello/">Sag hallo</a></h3>`) {
 		t.Error("holder's card lacks the extra")
 	}
 	for _, f := range []string{"", "hello.js", "nope"} {
@@ -125,19 +125,19 @@ func TestExtraEvents(t *testing.T) {
 	}
 }
 
-// An extra marked as the CV takes the place of the built-in page's button.
+// An extra marked as the CV leads the Card; the built-in page stays beside it.
 func TestExtraAsCV(t *testing.T) {
 	s := newTestSite(t)
 	h, holder := s.Handler(), asHolder(t, s)
 	const own, builtin = `href="/en/x/hello/"`, `href="/en/cv"`
 	card := get(t, holder, "/en/").Body.String()
-	if !strings.Contains(card, `class="button" `+own) || !strings.Contains(card, builtin) {
-		t.Error("an ordinary extra should stand beside the built-in CV")
+	if strings.Count(card, own) != 1 || !strings.Contains(card, `class="button primary" `+builtin) {
+		t.Error("with an ordinary extra, the built-in CV should have the main button")
 	}
 	s.profile.Extras[0].CV = true
 	card = get(t, holder, "/en/").Body.String()
-	if strings.Count(card, own) != 1 || !strings.Contains(card, `class="button primary" `+own) || strings.Contains(card, builtin) {
-		t.Error("the CV extra should replace the built-in CV's button")
+	if strings.Count(card, own) != 2 || !strings.Contains(card, `class="button primary" `+own) || strings.Count(card, builtin) != 1 {
+		t.Error("the CV extra should have the main button and a tile, the built-in CV a tile")
 	}
 	if strings.Contains(get(t, h, "/en/").Body.String(), own) {
 		t.Error("public card links to the CV extra")

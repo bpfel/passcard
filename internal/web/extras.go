@@ -13,29 +13,39 @@ import (
 	"github.com/bpfel/passcard/internal/store"
 )
 
-// extraLink is an extra's button on the Card.
+// extraLink is an extra on the Card: a button in Public, a tile in Full.
 type extraLink struct {
-	Title, Href string
+	Title, Href       string
+	Verb, Text, Image string // for the tile; Image is an address
+}
+
+func newExtraLink(lang string, x content.Extra) extraLink {
+	l := extraLink{Title: x.Title.In(lang), Href: extraPath(lang, x.ID), Verb: x.Verb.In(lang), Text: x.Text.In(lang)}
+	if x.Image != "" {
+		l.Image = l.Href + x.Image
+	}
+	return l
 }
 
 // extraLinks lists the extras this visitor may open, except the interactive
-// CV, which has its own button.
+// CV, which comes first.
 func (s *Server) extraLinks(lang string, holder bool) []extraLink {
 	var out []extraLink
 	for _, x := range s.profile.Extras {
 		if !x.CV && (x.Public || holder) {
-			out = append(out, extraLink{Title: x.Title.In(lang), Href: extraPath(lang, x.ID)})
+			out = append(out, newExtraLink(lang, x))
 		}
 	}
 	return out
 }
 
-// cvExtra is the extra that serves as the interactive CV, or nil: then the
-// built-in CV page is the interactive one.
+// cvExtra is the extra that serves as the interactive CV, or nil: then there is
+// only the built-in CV page.
 func (s *Server) cvExtra(lang string, holder bool) *extraLink {
 	for _, x := range s.profile.Extras {
 		if x.CV && holder {
-			return &extraLink{Title: x.Title.In(lang), Href: extraPath(lang, x.ID)}
+			l := newExtraLink(lang, x)
+			return &l
 		}
 	}
 	return nil

@@ -1,14 +1,31 @@
 {{define "banner"}}{{if .Holder}}
 <p class="full-banner">{{.T.full_for}} <strong>{{.Holder}}</strong></p>
 {{end}}{{end}}
+{{define "hero_name"}}<p class="eyebrow">{{.Body.Headline}}{{if .Body.Location}} · {{.Body.Location}}{{end}}</p>
+    <h1{{if .Body.Nickname}} class="nick" aria-label="{{.Body.Name}}"{{end}}>{{or .Body.Nickname .Body.Name}}</h1>{{end}}
+{{define "portrait"}}{{if .Body.HasPhoto}}<img class="portrait photo" src="/photo" width="960" height="640" alt="{{.T.photo_alt}} {{.Body.Name}}">{{else if .HasAvatar}}<img class="portrait avatar" src="/avatar.svg" width="320" height="320" alt="{{.T.avatar_alt}} {{.Body.Name}}">{{end}}{{end}}
+{{define "actions"}}<p class="actions">{{with .CVExtra}}<a class="button primary" href="{{.Href}}">{{.Title}}</a>{{else}}<a class="button primary" href="/{{.Lang}}/cv">{{.T.cv}}</a>{{end}} <a class="button" href="#contact">{{.T.c_title}}</a></p>{{end}}
+{{define "door_image"}}{{if .Image}}<img src="{{.Image}}" alt="" loading="lazy">{{else}}<span class="blank"></span>{{end}}{{end}}
+{{define "doors"}}
+<section class="choose" aria-labelledby="choose">
+<h2 id="choose">{{.T.card_choose}}</h2>
+<ul class="doors">
+{{with .CVExtra}}<li>{{template "door_image" .}}<h3><a href="{{.Href}}">{{or .Verb $.T.verb_cv_extra}}</a></h3><p>{{or .Text .Title}}</p></li>{{end}}
+<li><svg viewBox="0 0 320 200" aria-hidden="true"><g transform="rotate(-4 160 110)"><rect class="sheet" x="100" y="26" width="120" height="164" rx="6"/><path class="head" d="M116 50h52"/><path d="M116 72h88M116 88h70M116 112h88M116 128h60M116 152h88M116 168h76"/></g></svg><h3><a href="/{{.Lang}}/cv">{{.T.verb_cv}}</a></h3><p>{{.T.cv_text}}</p>{{if .Body.HasPDF}}<p class="more"><a href="/{{.Lang}}/cv.pdf" download>{{.T.pdf}}</a></p>{{end}}</li>
+{{range .Extras}}<li>{{template "door_image" .}}<h3><a href="{{.Href}}">{{or .Verb .Title}}</a></h3><p>{{or .Text .Title}}</p></li>
+{{end}}</ul>
+</section>
+{{end}}
 {{define "contact_details"}}{{with .Body}}
+<section id="contact">
+<h2>{{$.T.c_title}}</h2>
 <dl class="contact">
   {{if .Mobile}}<dt>{{$.T.c_mobile}}</dt><dd><a href="tel:{{.Mobile}}">{{.Mobile}}</a></dd>{{end}}
   {{if .Email}}<dt>{{$.T.f_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}
   {{with .Work}}{{if .Phone}}<dt>{{$.T.c_work_phone}}</dt><dd><a href="tel:{{.Phone}}">{{.Phone}}</a></dd>{{end}}
   {{if .Email}}<dt>{{$.T.c_work_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}{{end}}
 </dl>
+</section>
 {{end}}{{end}}
-{{define "actions"}}{{if .Body.HasPDF}}<a class="button primary" href="/{{.Lang}}/cv.pdf" download>{{.T.download_cv}}</a> {{end}}{{with .CVExtra}}<a class="button primary" href="{{.Href}}">{{.Title}}</a>{{else}}<a class="button primary" href="/{{.Lang}}/cv">{{.T.interactive_cv}}</a>{{end}}{{range .Extras}} <a class="button" href="{{.Href}}">{{.Title}}</a>{{end}}{{end}}
 {{define "details"}}{{if .Details}}<ul class="details">{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
-{{define "pdf"}}{{if .Body.HasPDF}}<p><a class="button primary" href="/{{.Lang}}/cv.pdf" download>{{.T.download_cv}}</a></p>{{end}}{{end}}
+{{define "pdf"}}{{if .Body.HasPDF}}<p class="actions"><a class="button primary" href="/{{.Lang}}/cv.pdf" download>{{.T.download_cv}}</a></p>{{end}}{{end}}

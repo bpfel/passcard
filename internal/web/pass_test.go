@@ -66,7 +66,7 @@ func TestPassGrantsFull(t *testing.T) {
 	}
 	c := openPassLink(t, h, p, "Mozilla/5.0 (Linux; Android 15) Chrome/140")
 	for path, want := range map[string][]string{
-		"/en/":   {"jane@example.org", "Full view for", "Acme AG – Head of X", `href="/en/cv.pdf" download>Download CV<`, `href="/en/cv">Interactive CV<`},
+		"/en/":   {"jane@example.org", "Full view for", "Acme AG – Head of X", `href="/en/cv.pdf" download>Download as PDF<`, `href="/en/cv">Read<`},
 		"/de/cv": {"FULL-ONLY-DETAIL: modellbasierte", "Lebenslauf herunterladen"},
 	} {
 		rec := do(t, h, "GET", path, nil, withCookie(c))
@@ -220,5 +220,29 @@ func TestCVPDFPerLanguage(t *testing.T) {
 	s.profile.CVPDFBytes = nil
 	if strings.Contains(get(t, h, "/en/").Body.String(), "cv.pdf") || get(t, h, "/en/cv.pdf").Code != http.StatusNotFound {
 		t.Error("offers a PDF that is not there")
+	}
+}
+
+// The photo is Full only: neither its address nor a hint of it is Public.
+func TestPhoto(t *testing.T) {
+	s := newTestSite(t)
+	s.profile.Owner.Photo, s.profile.PhotoBytes = "me.jpg", []byte("\xff\xd8\xff-photo")
+	h, holder := s.Handler(), asHolder(t, s)
+	if rec := get(t, h, "/photo"); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "-photo") {
+		t.Errorf("photo without a Pass: %d", rec.Code)
+	}
+	if strings.Contains(get(t, h, "/en/").Body.String(), "/photo") {
+		t.Error("public card mentions the photo")
+	}
+	rec := get(t, holder, "/photo")
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" || !strings.Contains(rec.Header().Get("Cache-Control"), "private") {
+		t.Errorf("photo with a Pass: %d %v", rec.Code, rec.Header())
+	}
+	if !strings.Contains(get(t, holder, "/en/").Body.String(), `src="/photo"`) {
+		t.Error("holder's card lacks the photo")
+	}
+	s.profile.PhotoBytes = nil
+	if get(t, holder, "/photo").Code != http.StatusNotFound || !strings.Contains(get(t, holder, "/en/").Body.String(), "/avatar.svg") {
+		t.Error("without a photo, the avatar should stay")
 	}
 }

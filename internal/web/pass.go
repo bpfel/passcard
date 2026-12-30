@@ -111,6 +111,17 @@ func (s *Server) cvPDF(lang string) http.HandlerFunc {
 	}
 }
 
+// photo serves the Owner's photo to Pass holders only; others get a plain 404.
+func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "Cookie")
+	if len(s.profile.PhotoBytes) == 0 || s.holder(r) == nil {
+		s.notFound(w, r, s.pathLang(r))
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-cache")
+	http.ServeContent(w, r, s.profile.Owner.Photo, s.started, bytes.NewReader(s.profile.PhotoBytes))
+}
+
 func (s *Server) card(lang string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Vary", "Cookie")

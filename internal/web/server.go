@@ -225,6 +225,7 @@ func (s *Server) Handler() http.Handler {
 	static, _ := fs.Sub(staticFS, "static")
 	mux.Handle("GET /static/", cacheFor(24*time.Hour, http.StripPrefix("/static/", http.FileServerFS(static))))
 	mux.HandleFunc("GET /avatar.svg", s.avatar)
+	mux.HandleFunc("GET /photo", s.photo)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
@@ -310,7 +311,7 @@ type pageData struct {
 	HasAvatar bool
 	Page      string
 	Holder    string      // label of the Pass in use, on Full pages
-	Extras    []extraLink // buttons on the Card
+	Extras    []extraLink // buttons on the Card, tiles in Full
 	CVExtra   *extraLink  // the Owner's own interactive CV, on Full pages
 	LangLinks []langLink
 	Links     []content.Link // shown in the footer
