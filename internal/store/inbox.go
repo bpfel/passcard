@@ -311,12 +311,17 @@ func (s *Store) Cleanup(ctx context.Context) (int64, error) {
 const LogRetention = 90 * 24 * time.Hour
 
 // cleanupMore deletes the logs and devices of Passes revoked or expired
-// more than LogRetention ago. The Pass itself stays, as a record.
+// more than LogRetention ago, and clears whom they were for. The Pass itself
+// stays, as a record; what was agreed to is kept apart, in agreements.
 func (s *Store) cleanupMore(ctx context.Context, now time.Time) (int64, error) {
 	cutoff := unix(now.Add(-LogRetention))
 	dead := `SELECT id FROM passes WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR (expires_at IS NOT NULL AND expires_at < ?)`
 	var total int64
-	for _, q := range []string{`DELETE FROM events WHERE pass_id IN (` + dead + `)`, `DELETE FROM devices WHERE pass_id IN (` + dead + `)`} {
+	for _, q := range []string{
+		`DELETE FROM events WHERE pass_id IN (` + dead + `)`,
+		`DELETE FROM devices WHERE pass_id IN (` + dead + `)`,
+		`UPDATE passes SET label = '', company = '', note = '' WHERE (label != '' OR company != '' OR note != '') AND id IN (` + dead + `)`,
+	} {
 		res, err := s.db.ExecContext(ctx, q, cutoff, cutoff)
 		if err != nil {
 			return total, err

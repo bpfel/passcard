@@ -115,7 +115,7 @@ func TestPassLogRetention(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	s.store.SetClock(func() time.Time { return now })
-	gone, _ := s.store.NewPass(ctx, "old", "", store.KindManual, "", time.Time{})
+	gone, _ := s.store.NewPass(ctx, "old", "Acme", store.KindManual, "met at a fair", time.Time{})
 	kept, _ := s.store.NewPass(ctx, "live", "", store.KindManual, "", time.Time{})
 	openPassLink(t, h, gone, testUA)
 	openPassLink(t, h, kept, testUA)
@@ -124,6 +124,9 @@ func TestPassLogRetention(t *testing.T) {
 	_, _ = s.store.Cleanup(ctx)
 	if ev, _ := s.store.PassEvents(ctx, gone.ID, 10); len(ev) == 0 {
 		t.Fatal("log deleted before 90 days")
+	}
+	if p, _ := s.store.Pass(ctx, gone.ID); p.Label != "old" || p.Company != "Acme" || p.Note == "" {
+		t.Error("name cleared before 90 days")
 	}
 	now = now.Add(2 * 24 * time.Hour)
 	_, _ = s.store.Cleanup(ctx)
@@ -136,8 +139,13 @@ func TestPassLogRetention(t *testing.T) {
 	if ev, _ := s.store.PassEvents(ctx, kept.ID, 10); len(ev) == 0 {
 		t.Error("live Pass log deleted")
 	}
-	if _, err := s.store.Pass(ctx, gone.ID); err != nil {
+	if p, err := s.store.Pass(ctx, gone.ID); err != nil {
 		t.Error("the Pass record itself should stay")
+	} else if p.Label+p.Company+p.Note != "" {
+		t.Errorf("still says whom it was for: %q %q %q", p.Label, p.Company, p.Note)
+	}
+	if p, _ := s.store.Pass(ctx, kept.ID); p.Label != "live" {
+		t.Error("live Pass lost its label")
 	}
 }
 
