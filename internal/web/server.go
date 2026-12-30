@@ -59,6 +59,8 @@ type Server struct {
 	passRate  *limiter
 	formRate  *limiter
 	mailRate  *limiter // confirmation mails, all visitors together
+	askRate   *limiter // access requests per visitor
+	writeRate *limiter // contact messages per visitor
 	extraRate *limiter
 	extraMux  *http.ServeMux // the Owner's own pages
 	mail      mail.Sender
@@ -94,6 +96,9 @@ const powMax = 60000
 func (s *Server) Background(ctx context.Context) {
 	run := func() {
 		s.push.Remind(ctx)
+		for _, l := range []*limiter{s.authRate, s.passRate, s.formRate, s.askRate, s.writeRate, s.extraRate} {
+			l.sweep()
+		}
 		if n, err := s.store.Cleanup(ctx); err != nil {
 			s.log.Error("cleanup", "err", err)
 		} else if n > 0 {
@@ -136,6 +141,8 @@ func New(d Deps) (*Server, error) {
 		passRate:  newLimiter(30, 30),
 		formRate:  newLimiter(5, 10),
 		mailRate:  newLimiter(1, 30),
+		askRate:   newLimiter(5.0/60, 5),
+		writeRate: newLimiter(10.0/(24*60), 10),
 		extraRate: newLimiter(30, 60),
 		extraMux:  http.NewServeMux(),
 		mail:      d.Mail,

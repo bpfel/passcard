@@ -384,7 +384,7 @@ func (s *Server) apiLoginFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	cred, err := s.wa.FinishLogin(u, *sd, r)
 	if err != nil {
-		s.log.Warn("passkey sign-in failed", "ip", clientIP(r), "err", err)
+		s.log.Warn("passkey sign-in failed", "err", err)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "that passkey was not accepted"})
 		return
 	}

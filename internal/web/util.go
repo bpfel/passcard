@@ -81,8 +81,24 @@ type bucket struct {
 	last   time.Time
 }
 
-func newLimiter(perMinute, burst int) *limiter {
-	return &limiter{rate: float64(perMinute) / 60, burst: float64(burst), m: map[string]*bucket{}}
+func newLimiter(perMinute float64, burst int) *limiter {
+	return &limiter{rate: perMinute / 60, burst: float64(burst), m: map[string]*bucket{}}
+}
+
+// drop forgets the keys whose bucket is full again.
+func (l *limiter) drop(now time.Time) {
+	for k, b := range l.m {
+		if b.tokens+now.Sub(b.last).Seconds()*l.rate >= l.burst {
+			delete(l.m, k)
+		}
+	}
+}
+
+// sweep is drop for the hourly clean-up, so that addresses don't linger.
+func (l *limiter) sweep() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.drop(time.Now())
 }
 
 func (l *limiter) allow(key string) bool {
@@ -95,11 +111,7 @@ func (l *limiter) allow(key string) bool {
 		// as new), now and then. Newcomers that still find no room share one.
 		if now.Sub(l.swept) > 10*time.Second {
 			l.swept = now
-			for k, b := range l.m {
-				if b.tokens+now.Sub(b.last).Seconds()*l.rate >= l.burst {
-					delete(l.m, k)
-				}
-			}
+			l.drop(now)
 		}
 		if len(l.m) >= maxBuckets {
 			key = "overflow"

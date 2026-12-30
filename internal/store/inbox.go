@@ -192,9 +192,15 @@ func (s *Store) NewMessage(ctx context.Context, m *Message) error {
 	return nil
 }
 
+// MessagesSince counts the Messages that came in after t.
+func (s *Store) MessagesSince(ctx context.Context, t time.Time) (n int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM messages WHERE created_at > ?`, unix(t)).Scan(&n)
+	return
+}
+
 // Messages lists Messages, newest first.
 func (s *Store) Messages(ctx context.Context) ([]*Message, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, lang, name, email, body, created_at, read_at FROM messages ORDER BY created_at DESC LIMIT 200`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, lang, name, email, body, created_at, read_at FROM messages ORDER BY created_at DESC LIMIT 1000`)
 	if err != nil {
 		return nil, err
 	}
@@ -240,10 +246,10 @@ type PushSubscription struct {
 // AddPushSubscription stores or refreshes a subscription of the device that
 // is signed in with the given session.
 func (s *Store) AddPushSubscription(ctx context.Context, p PushSubscription, session, ua string) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at, credential_id)
-		VALUES (?, ?, ?, ?, ?, (SELECT credential_id FROM owner_sessions WHERE token_hash = ?))
-		ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, credential_id = excluded.credential_id`,
-		p.Endpoint, p.P256dh, p.Auth, truncate(ua, 200), unix(s.now()), Hash(session))
+	_, err := s.db.ExecContext(ctx, `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at, credential_id, session_hash)
+		VALUES (?, ?, ?, ?, ?, (SELECT credential_id FROM owner_sessions WHERE token_hash = ?), ?)
+		ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, credential_id = excluded.credential_id, session_hash = excluded.session_hash`,
+		p.Endpoint, p.P256dh, p.Auth, truncate(ua, 200), unix(s.now()), Hash(session), Hash(session))
 	return err
 }
 
@@ -283,6 +289,10 @@ func (s *Store) Cleanup(ctx context.Context) (int64, error) {
 		{`DELETE FROM requests WHERE status = ? AND created_at < ?`, []any{StatusUnverified, unix(now.Add(-24 * time.Hour))}},
 		{`DELETE FROM requests WHERE status = ? AND decided_at < ?`, []any{StatusDeclined, unix(now.Add(-DeclinedRetention))}},
 		{`DELETE FROM requests WHERE status = ? AND verified_at < ?`, []any{StatusPending, unix(now.Add(-DeclinedRetention))}},
+		// Approved ones go together with the log of their Pass.
+		{`DELETE FROM requests WHERE status = ? AND decided_at < ? AND NOT EXISTS (SELECT 1 FROM passes p WHERE p.id = requests.pass_id
+			AND (p.revoked_at IS NULL OR p.revoked_at >= ?) AND (p.expires_at IS NULL OR p.expires_at >= ?))`,
+			[]any{StatusApproved, unix(now.Add(-LogRetention)), unix(now.Add(-LogRetention)), unix(now.Add(-LogRetention))}},
 		{`DELETE FROM messages WHERE created_at < ?`, []any{unix(now.Add(-MessageRetention))}},
 		{`DELETE FROM agreements WHERE keep_until < ?`, []any{unix(now)}},
 	} {

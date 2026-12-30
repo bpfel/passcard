@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"path"
 	"regexp"
 	"strings"
 
@@ -91,7 +90,7 @@ func (s *Server) extra(lang string, x content.Extra, files fs.FS) http.HandlerFu
 			if page {
 				name = "index.html"
 			}
-			if fi, err := fs.Stat(files, name); err != nil || !fi.Mode().IsRegular() || strings.HasPrefix(path.Base(name), ".") {
+			if fi, err := fs.Stat(files, name); err != nil || !fi.Mode().IsRegular() || strings.HasPrefix(name, ".") || strings.Contains(name, "/.") {
 				s.notFound(w, r, lang)
 				return
 			}

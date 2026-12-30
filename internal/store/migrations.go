@@ -120,4 +120,6 @@ var migrations = []string{
 	// 7: the company of a Pass, apart from its label
 	`ALTER TABLE passes ADD COLUMN company TEXT NOT NULL DEFAULT '';
 	UPDATE passes SET company = coalesce((SELECT trim(r.company) FROM requests r WHERE r.pass_id = passes.id), '');`,
+	// 8: notifications belong to a session, so signing out ends them
+	`ALTER TABLE push_subscriptions ADD COLUMN session_hash BLOB;`,
 }
