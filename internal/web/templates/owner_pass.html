@@ -17,6 +17,7 @@
 <h2>Edit</h2>
 <form method="post" action="/owner/passes/{{.Pass.ID}}" class="stack">
   <label>Label <input name="label" value="{{.Raw.Label}}" maxlength="120"{{if .Pooled}} placeholder="Who did you give it to?"{{end}}></label>
+  <label>Company <span class="small">optional; extras may show it to the visitor</span> <input name="company" value="{{.Raw.Company}}" maxlength="120"></label>
   <label>Note <textarea name="note" rows="2" maxlength="500">{{.Note}}</textarea></label>
   <label>Expiry
     <select name="expires">

@@ -118,13 +118,22 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
 }
 
-// onPassOpened is where later steps notify the Owner.
+// onPassOpened counts and logs a Pass on a new device and notifies the Owner.
 func (s *Server) onPassOpened(r *http.Request, v *store.Visit) {
 	s.log.Info("pass opened", "pass", v.Pass.ID, "first_use", v.FirstUse, "devices", v.NewDevice)
 	s.count(r, "pass:open")
 	if s.notify != nil {
-		s.notify.PassOpened(r.Context(), v)
+		s.notify.PassOpened(r.Context(), v, s.where(r))
 	}
+}
+
+// where describes the visitor's device and rough place for a notification.
+func (s *Server) where(r *http.Request) string {
+	w := describeAgent(r.UserAgent())
+	if p := s.geo.Place(clientIP(r)); p != "" {
+		w += ", " + p
+	}
+	return w
 }
 
 // cvPDF serves the CV PDF to Pass holders only; others get a plain 404.

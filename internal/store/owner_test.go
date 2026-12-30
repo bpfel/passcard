@@ -142,7 +142,7 @@ func TestPassLogIsBounded(t *testing.T) {
 	s := open(t)
 	now := time.Unix(1_800_000_000, 0)
 	s.SetClock(func() time.Time { return now })
-	p, _ := s.NewPass(ctx, "Rita", KindManual, "", time.Time{})
+	p, _ := s.NewPass(ctx, "Rita", "", KindManual, "", time.Time{})
 	v, err := s.OpenPass(ctx, p, "ua", "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +177,7 @@ func TestPassLogIsBounded(t *testing.T) {
 func TestRevokePool(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)
-	used, _ := s.NewPass(ctx, "Rita", KindInPerson, "", time.Time{})
+	used, _ := s.NewPass(ctx, "Rita", "", KindInPerson, "", time.Time{})
 	old, _ := s.FillPool(ctx)
 	if err := s.RevokePool(ctx); err != nil {
 		t.Fatal(err)

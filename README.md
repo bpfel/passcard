@@ -9,12 +9,12 @@ A self-hosted digital business card with tiered access.
 - **Access Requests**: visitors ask for Full access with a reason, name, company and email. The email is confirmed by magic link; the Owner approves in the app, which emails a Pass. A decline sends nothing.
 - **Messages**: a "talk to the developer" contact form, and a privacy page.
 - **Spam protection without third parties**: a proof-of-work check in the browser (about a second, no cookies), a honeypot field and rate limits.
-- **Push notifications** to the Owner app (new requests, messages, first Pass openings, a Pass on a 4th device) and an email reminder for requests waiting more than 48 hours.
+- **Push notifications** to the Owner app (new requests, messages, a Pass opened on a new device, sign-ins to the Owner app, new passkeys) and an email reminder for requests waiting more than 48 hours.
 - **Retention**: unconfirmed requests go after a day, declined or ignored ones after 90 days, Messages after 12 months.
 - **Stats** in the Owner app: daily page views (Public and Full), pages, languages, referring sites, the Access Request funnel, and a feed of Pass activity. Counters are cookieless daily totals with no IP or visitor id. Bots and link previews are counted apart, and they never use up a Pass.
 - **Pass logs** record time, device and, optionally, a rough place from a local GeoIP database. They are deleted 90 days after the Pass is revoked or expires. You get a push when an *application* Pass is looked at again after 12 quiet hours.
 - **Backups**: a copy of the database every day, the last 14 kept. See [Backups](#backups).
-- **Extras**: a place for anything personal. Put your own static pages next to your content, and the Card links to them, for everyone or for Pass holders only. See [docs/extras.md](docs/extras.md).
+- **Extras**: a place for anything personal. Put your own static pages next to your content, and the Card links to them, for everyone or for Pass holders only. Personal content belongs in a private repository of your own; this one holds only the engine and a small example. See [docs/extras.md](docs/extras.md).
 
 Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript; the Owner app runs only its own.
 
@@ -66,7 +66,7 @@ There are no passwords. On first start the server writes a one-time **setup code
 
 ## Passes
 
-- Create Passes in the Owner app: manual, *in person* (expires 30 days after creation), or *application* (never expires; revoke by hand). The Pass page shows the link and QR, its devices and its log.
+- Create Passes in the Owner app: manual, *in person* (expires 30 days after creation), or *application* (never expires; revoke by hand). The Pass page shows the link and QR, its devices and its log. A Pass can also name a company, which [extras](docs/extras.md#who-is-looking) can show.
 - **Offline Passes**: the app keeps 5 unlabelled Passes ready. A Contact Card with *Include Pass* uses the first one. A pooled Pass leaves the pool on first use and then lasts 30 days; label it afterwards.
 - Opening a Pass link sets a device cookie (HttpOnly, Secure, SameSite=Lax). Full is checked on every request, so revoking or expiry takes effect immediately.
 - Pass tokens are stored so the Owner can show the QR again. Protect the data volume like any other secret.

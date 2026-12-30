@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +70,7 @@ func TestApplicationReturnAlert(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	s.store.SetClock(func() time.Time { return now })
-	p, _ := s.store.NewPass(ctx, "Acme AG", store.KindApplication, "", time.Time{})
+	p, _ := s.store.NewPass(ctx, "Acme AG", "", store.KindApplication, "", time.Time{})
 	c := openPassLink(t, h, p, testUA)
 	do(t, h, "GET", "/en/cv", nil, withCookie(c))
 	now = now.Add(2 * time.Hour)
@@ -95,7 +96,7 @@ func TestForwardedPassAlert(t *testing.T) {
 	s := newTestSite(t)
 	s.push.Test = true
 	h := s.Handler()
-	p, _ := s.store.NewPass(context.Background(), "Bob", store.KindManual, "", time.Time{})
+	p, _ := s.store.NewPass(context.Background(), "Bob", "", store.KindManual, "", time.Time{})
 	for i := 0; i < 5; i++ {
 		openPassLink(t, h, p, testUA)
 	}
@@ -103,7 +104,7 @@ func TestForwardedPassAlert(t *testing.T) {
 	for _, m := range s.push.Sent {
 		titles = append(titles, m.Title)
 	}
-	if strings.Join(titles, "|") != "Pass opened|Pass on a 4th device" {
+	if strings.Join(titles, "|") != "Pass opened|Pass on a new device|Pass on a new device|Pass on a 4th device|Pass on a new device" {
 		t.Errorf("pushes: %v", titles)
 	}
 }
@@ -114,8 +115,8 @@ func TestPassLogRetention(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	s.store.SetClock(func() time.Time { return now })
-	gone, _ := s.store.NewPass(ctx, "old", store.KindManual, "", time.Time{})
-	kept, _ := s.store.NewPass(ctx, "live", store.KindManual, "", time.Time{})
+	gone, _ := s.store.NewPass(ctx, "old", "", store.KindManual, "", time.Time{})
+	kept, _ := s.store.NewPass(ctx, "live", "", store.KindManual, "", time.Time{})
 	openPassLink(t, h, gone, testUA)
 	openPassLink(t, h, kept, testUA)
 	_ = s.store.RevokePass(ctx, gone.ID)
@@ -137,5 +138,24 @@ func TestPassLogRetention(t *testing.T) {
 	}
 	if _, err := s.store.Pass(ctx, gone.ID); err != nil {
 		t.Error("the Pass record itself should stay")
+	}
+}
+
+// Every way into the Owner app is announced to the devices that have
+// notifications on, recovery before it signs them out.
+func TestOwnerAlerts(t *testing.T) {
+	s := newTestSite(t)
+	s.push.Test = true
+	h := s.Handler()
+	codes, err := s.store.NewRecoveryCodes(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if do(t, h, "POST", "/owner/recover", url.Values{"code": {"wrong"}}); len(s.push.Sent) != 0 {
+		t.Fatalf("a wrong code was announced: %+v", s.push.Sent)
+	}
+	do(t, h, "POST", "/owner/recover", url.Values{"code": {codes[0]}})
+	if len(s.push.Sent) != 1 || s.push.Sent[0].Title != "Recovery code used" {
+		t.Fatalf("pushes: %+v", s.push.Sent)
 	}
 }

@@ -109,7 +109,7 @@ func (s *Server) ownerPassCreate(w http.ResponseWriter, r *http.Request) {
 		s.renderOwner(w, r, http.StatusBadRequest, "owner_pass_new", "New Pass", map[string]string{"Kind": kind}, err.Error())
 		return
 	}
-	p, err := s.store.NewPass(r.Context(), label, kind, r.PostFormValue("note"), exp)
+	p, err := s.store.NewPass(r.Context(), label, r.PostFormValue("company"), kind, r.PostFormValue("note"), exp)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -237,7 +237,14 @@ func (s *Server) ownerPassUpdate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := s.store.UpdatePass(r.Context(), p.ID, r.PostFormValue("label"), r.PostFormValue("note"), exp); err != nil {
+	// The short forms that only label a Pass leave the rest as it is.
+	keep := func(field, old string) string {
+		if v, ok := r.PostForm[field]; ok && len(v) > 0 {
+			return v[0]
+		}
+		return old
+	}
+	if err := s.store.UpdatePass(r.Context(), p.ID, r.PostFormValue("label"), keep("company", p.Company), keep("note", p.Note), exp); err != nil {
 		s.fail(w, err)
 		return
 	}

@@ -100,7 +100,7 @@ func TestAccessRequestFlow(t *testing.T) {
 		t.Fatalf("pass mail: %q", sent[len(sent)-1].Body)
 	}
 	p, err := s.store.PassByToken(ctx, strings.TrimPrefix(pm[1], "/p/"))
-	if err != nil || p.Kind != store.KindRequest || p.Label != "Rita Recruiter, Hire AG" {
+	if err != nil || p.Kind != store.KindRequest || p.Label != "Rita Recruiter, Hire AG" || p.Company != "Hire AG" {
 		t.Fatalf("pass: %+v %v", p, err)
 	}
 	if rec := do(t, h, "POST", "/owner/inbox/requests/"+id+"/approve", url.Values{}, auth); rec.Code != http.StatusConflict {

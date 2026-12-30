@@ -68,3 +68,16 @@ The name has up to 60 lowercase letters, digits, `:`, `_` and `-`. It shows on
 the Pass page as "hello: finished:level-1". Nothing is logged for visitors
 without a Pass. Opening the extra is counted in Stats and logged for Passes
 automatically.
+
+## Who is looking
+
+An extra can greet the visitor by the label or the company of their Pass:
+
+```js
+const { label, company } = await (await fetch("visitor")).json();   // both "" without a Pass
+```
+
+The label is the one you gave the Pass in the Owner app, which the visitor also
+sees on the Card. The company has its own field there and is empty unless you
+fill it in. A Pass from an access request is labelled "Name, Company", and its
+company is what the visitor typed. Set both with `textContent`, never as HTML.
