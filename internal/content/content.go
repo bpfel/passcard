@@ -17,7 +17,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bpfel/passcard/internal/pixel"
 	"gopkg.in/yaml.v3"
 )
 
@@ -50,12 +49,8 @@ type Profile struct {
 	// CVPDFName is the download's file name (default "CV.pdf").
 	CVPDFName Text `yaml:"cv_pdf_name"`
 
-	// AvatarSVG holds the avatar as SVG, read or rendered at load time.
-	AvatarSVG []byte `yaml:"-"`
 	// PhotoBytes holds the Owner's photo, read at load time.
 	PhotoBytes []byte `yaml:"-"`
-	// AvatarGrid is set when the avatar is a pixel grid (needed for app icons).
-	AvatarGrid *pixel.Grid `yaml:"-"`
 	// CVPDFBytes holds the CV PDF by language, read at load time.
 	CVPDFBytes map[string][]byte `yaml:"-"`
 }
@@ -113,11 +108,8 @@ type Owner struct {
 	Headline Text   `yaml:"headline"`
 	Location Text   `yaml:"location"`
 	Bio      Text   `yaml:"bio"`
-	// Avatar is a file name inside the content directory: a pixel grid
-	// (.txt, preferred: also used for app icons) or an .svg.
-	Avatar string `yaml:"avatar"`
-	// Photo is a .jpg, .png or .webp inside the content directory. It takes the
-	// avatar's place on the Card in Full and is never Public.
+	// Photo is a .jpg, .png or .webp inside the content directory. It is
+	// shown on the Card in Full and is never Public.
 	Photo string `yaml:"photo"`
 }
 
@@ -213,11 +205,6 @@ func Load(dir string) (*Profile, error) {
 	if err := p.validate(); err != nil {
 		return nil, fmt.Errorf("invalid %s: %w", ProfileFile, err)
 	}
-	if p.Owner.Avatar != "" {
-		if err := p.readAvatar(dir); err != nil {
-			return nil, err
-		}
-	}
 	if p.Owner.Photo != "" {
 		if err := p.readPhoto(dir); err != nil {
 			return nil, err
@@ -264,33 +251,6 @@ func (p *Profile) readCVPDF(dir string) error {
 			return fmt.Errorf("cv_pdf %q is not a PDF", p.CVPDF.In(lang))
 		}
 		p.CVPDFBytes[lang] = b
-	}
-	return nil
-}
-
-func (p *Profile) readAvatar(dir string) error {
-	name := p.Owner.Avatar
-	if ext := strings.ToLower(filepath.Ext(name)); ext != ".txt" && ext != ".svg" {
-		return fmt.Errorf("owner.avatar must be a .txt pixel grid or an .svg file, got %q", name)
-	}
-	b, err := ReadFile(dir, name)
-	if err != nil {
-		return fmt.Errorf("owner.avatar: %w", err)
-	}
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".txt":
-		g, err := pixel.Parse(b)
-		if err != nil {
-			return fmt.Errorf("avatar %q: %w", name, err)
-		}
-		p.AvatarGrid, p.AvatarSVG = g, g.SVG(p.Owner.Name)
-	case ".svg":
-		if !bytes.Contains(b, []byte("<svg")) {
-			return fmt.Errorf("avatar %q is not an SVG", name)
-		}
-		p.AvatarSVG = b
-	default:
-		return fmt.Errorf("owner.avatar must be a .txt pixel grid or an .svg file, got %q", name)
 	}
 	return nil
 }

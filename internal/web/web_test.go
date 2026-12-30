@@ -136,13 +136,13 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 }
 
-func TestAvatarIsInert(t *testing.T) {
-	rec := get(t, newTestServer(t), "/avatar.svg")
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/svg+xml" {
-		t.Fatalf("avatar: %d %q", rec.Code, rec.Header().Get("Content-Type"))
+func TestIcon(t *testing.T) {
+	h := newTestServer(t)
+	if rec := get(t, h, "/static/icon.svg"); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/svg+xml" {
+		t.Fatalf("icon: %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "sandbox") {
-		t.Errorf("avatar CSP lacks sandbox: %q", csp)
+	if !strings.Contains(get(t, h, "/en/").Body.String(), `rel="icon" href="/static/icon.svg`) {
+		t.Error("card lacks the icon")
 	}
 }
 

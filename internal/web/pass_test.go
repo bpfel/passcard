@@ -242,7 +242,7 @@ func TestPhoto(t *testing.T) {
 		t.Error("holder's card lacks the photo")
 	}
 	s.profile.PhotoBytes = nil
-	if get(t, holder, "/photo").Code != http.StatusNotFound || !strings.Contains(get(t, holder, "/en/").Body.String(), "/avatar.svg") {
-		t.Error("without a photo, the avatar should stay")
+	if get(t, holder, "/photo").Code != http.StatusNotFound || strings.Contains(get(t, holder, "/en/").Body.String(), "/photo") {
+		t.Error("offers a photo that is not there")
 	}
 }

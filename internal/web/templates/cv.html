@@ -2,11 +2,8 @@
 {{define "description"}}{{.T.cv}} · {{.Body.Name}} · {{.Body.Headline}}{{end}}
 {{define "main"}}{{with .Body}}
 <header class="cv-head">
-  {{if $.HasAvatar}}<img class="avatar small" src="/avatar.svg" width="64" height="64" alt="{{$.T.avatar_alt}} {{.Name}}">{{end}}
-  <div>
-    <h1>{{.Name}}</h1>
-    <p class="headline">{{.Headline}}</p>
-  </div>
+  <h1>{{.Name}}</h1>
+  <p class="headline">{{.Headline}}</p>
 </header>
 {{block "pdf" $}}{{end}}
 {{range .Sections}}

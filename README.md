@@ -37,8 +37,7 @@ PASSCARD_CONTENT=example/content PASSCARD_DATA=/tmp/passcard PASSCARD_LISTEN=127
 ## Your own card
 
 1. Copy `example/content/` into a **private** repository and make it yours ([content format](docs/content-format.md)).
-2. Draw an avatar as a text grid and convert it: `tools/pixel2svg.py avatar.txt -o avatar.svg --png preview.png`.
-3. Run the container with your content directory mounted read-only at `/content`, behind a TLS-terminating reverse proxy (Caddy, nginx). Bind it to `127.0.0.1` only.
+2. Run the container with your content directory mounted read-only at `/content`, behind a TLS-terminating reverse proxy (Caddy, nginx). Bind it to `127.0.0.1` only.
 
 One installation serves one person. There are no accounts or multi-tenancy.
 

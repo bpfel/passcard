@@ -18,7 +18,6 @@ type Card struct {
 	Headline   string
 	Location   string
 	Bio        string
-	HasAvatar  bool
 	Highlights []Entry
 	Spoken     []Spoken
 }
@@ -58,13 +57,12 @@ type Spoken struct {
 // NewCard builds the Public Card in lang.
 func NewCard(p *content.Profile, lang string) Card {
 	c := Card{
-		Name:      p.Owner.Name,
-		Nickname:  p.Owner.Nickname,
-		Headline:  p.Owner.Headline.In(lang),
-		Location:  p.Owner.Location.In(lang),
-		Bio:       p.Owner.Bio.In(lang),
-		HasAvatar: len(p.AvatarSVG) > 0,
-		Spoken:    spoken(p, lang),
+		Name:     p.Owner.Name,
+		Nickname: p.Owner.Nickname,
+		Headline: p.Owner.Headline.In(lang),
+		Location: p.Owner.Location.In(lang),
+		Bio:      p.Owner.Bio.In(lang),
+		Spoken:   spoken(p, lang),
 	}
 	for _, s := range p.CV {
 		for _, e := range s.Entries {

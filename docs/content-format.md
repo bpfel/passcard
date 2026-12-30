@@ -8,7 +8,6 @@ into the container at `/content` (set `PASSCARD_CONTENT` to change that).
 content/
 ├── profile.yaml   required
 ├── extras/        optional, your own pages: see extras.md
-└── avatar.txt     optional pixel grid (or avatar.svg); a grid also becomes the app icons
 ```
 
 [`example/content/`](../example/content) is a complete, working example.
@@ -40,8 +39,7 @@ error names the field.
 | `owner.headline` | Text | Required. One line, e.g. role and employer. |
 | `owner.location` | Text | Optional. Keep it at region level. |
 | `owner.bio` | Text | Optional. Two sentences work best. |
-| `owner.avatar` | file name | Optional. A `.txt` pixel grid (preferred: the Owner app icons are rendered from it) or an `.svg`. Grid format: see `tools/pixel2svg.py`. |
-| `owner.photo` | file path | Optional. A `.jpg`, `.png` or `.webp` anywhere in the content directory, about 1600 pixels wide. Takes the avatar's place on a Pass holder's Card. Never public; the Public Card shows no picture. |
+| `owner.photo` | file path | Optional. A `.jpg`, `.png` or `.webp` anywhere in the content directory, about 1600 pixels wide. Shown on a Pass holder's Card. Never public; the Public Card shows no picture. |
 | `links[]` | `{label, url}` | Shown in the footer. `url` must be absolute `https://`. LinkedIn and GitHub links appear as icons, others as their label. |
 | `spoken_languages[]` | `{name: Text, level: Text, flag}` | `flag` is optional (`de`, `en`, `fr`, `it`): the Card then shows a flag instead of the name. |
 | `extras[]` | `{id, title: Text, verb: Text, text: Text, image, public, cv}` | Optional pages of your own, see [extras.md](extras.md). |

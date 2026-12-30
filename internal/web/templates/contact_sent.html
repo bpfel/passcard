@@ -1,5 +1,11 @@
 {{define "title"}}{{.T.contact_sent}} · {{.Name}}{{end}}
 {{define "main"}}
-<h1>{{.T.contact_sent}}</h1>
-<p>{{.T.contact_sent_text}}</p>
+<div class="hero page">
+  <div class="floor" aria-hidden="true"></div>
+  <div class="hero-text">
+    <h1>{{.T.contact_sent}}</h1>
+    <p class="bio">{{.T.contact_sent_text}}</p>
+    <p class="actions"><a class="button" href="/{{.Lang}}/">{{.T.back}}</a></p>
+  </div>
+</div>
 {{end}}

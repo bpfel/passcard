@@ -3,7 +3,7 @@
 {{end}}{{end}}
 {{define "hero_name"}}<p class="eyebrow">{{.Body.Headline}}{{if .Body.Location}} · {{.Body.Location}}{{end}}</p>
     <h1{{if .Body.Nickname}} class="nick" aria-label="{{.Body.Name}}"{{end}}>{{or .Body.Nickname .Body.Name}}</h1>{{end}}
-{{define "aside"}}{{if .Body.HasPhoto}}<img class="portrait photo" src="/photo" width="960" height="640" alt="{{.T.photo_alt}} {{.Body.Name}}">{{else if .HasAvatar}}<img class="portrait avatar" src="/avatar.svg" width="320" height="320" alt="{{.T.avatar_alt}} {{.Body.Name}}">{{end}}{{end}}
+{{define "aside"}}{{if .Body.HasPhoto}}<img class="portrait" src="/photo" width="960" height="640" alt="{{.T.photo_alt}} {{.Body.Name}}">{{end}}{{end}}
 {{define "actions"}}<p class="actions">{{with .CVExtra}}<a class="button primary" href="{{.Href}}">{{.Title}}</a>{{else}}<a class="button primary" href="/{{.Lang}}/cv">{{.T.cv}}</a>{{end}} <a class="button" href="#contact">{{.T.c_title}}</a></p>{{end}}
 {{define "door_image"}}{{if .Image}}<img src="{{.Image}}" alt="" loading="lazy">{{else}}<span class="blank"></span>{{end}}{{end}}
 {{define "more"}}

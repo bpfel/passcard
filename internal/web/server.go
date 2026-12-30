@@ -224,7 +224,6 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFS, "static")
 	mux.Handle("GET /static/", cacheFor(24*time.Hour, http.StripPrefix("/static/", http.FileServerFS(static))))
-	mux.HandleFunc("GET /avatar.svg", s.avatar)
 	mux.HandleFunc("GET /photo", s.photo)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -274,19 +273,6 @@ func (s *Server) root(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/"+lang+"/", http.StatusFound)
 }
 
-func (s *Server) avatar(w http.ResponseWriter, r *http.Request) {
-	if len(s.profile.AvatarSVG) == 0 {
-		http.NotFound(w, r)
-		return
-	}
-	h := w.Header()
-	h.Set("Content-Type", "image/svg+xml")
-	// An SVG opened directly is a document: keep it inert.
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
-	h.Set("Cache-Control", "public, max-age=3600")
-	http.ServeContent(w, r, "avatar.svg", s.started, bytes.NewReader(s.profile.AvatarSVG))
-}
-
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request, lang string) {
 	_, suffix, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), lang+"/")
 	s.render(w, r, http.StatusNotFound, "notfound", lang, suffix, s.profile.NotFoundNote.In(lang))
@@ -308,7 +294,6 @@ type pageData struct {
 	Lang      string
 	T         map[string]string
 	Name      string
-	HasAvatar bool
 	Page      string
 	Holder    string      // label of the Pass in use, on Full pages
 	Extras    []extraLink // buttons on the Card, tiles in Full
@@ -330,16 +315,15 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 
 func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any, holder string) {
 	data := pageData{
-		Holder:    holder,
-		Lang:      lang,
-		T:         ui[lang],
-		Name:      s.profile.Owner.Name,
-		HasAvatar: len(s.profile.AvatarSVG) > 0,
-		Page:      strings.TrimSuffix(page, "_full"),
-		Links:     s.profile.Links,
-		Extras:    s.extraLinks(lang, holder != ""),
-		CVExtra:   s.cvExtra(lang, holder != ""),
-		Body:      body,
+		Holder:  holder,
+		Lang:    lang,
+		T:       ui[lang],
+		Name:    s.profile.Owner.Name,
+		Page:    strings.TrimSuffix(page, "_full"),
+		Links:   s.profile.Links,
+		Extras:  s.extraLinks(lang, holder != ""),
+		CVExtra: s.cvExtra(lang, holder != ""),
+		Body:    body,
 	}
 	if len(s.profile.Languages) > 1 {
 		for _, l := range s.profile.Languages {

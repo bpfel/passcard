@@ -20,9 +20,6 @@ func TestLoadExample(t *testing.T) {
 	if got := p.Owner.Headline.In("de"); !strings.Contains(got, "Systemingenieurin") {
 		t.Errorf("de headline = %q", got)
 	}
-	if len(p.AvatarSVG) == 0 {
-		t.Error("avatar not loaded")
-	}
 	edu := p.CV[1].Entries[0]
 	if edu.Title.In("de") != "MSc Mechanical Engineering" {
 		t.Errorf("plain-string Text should apply to every language, got %q", edu.Title.In("de"))
@@ -32,7 +29,7 @@ func TestLoadExample(t *testing.T) {
 	}
 }
 
-// write creates a content dir holding profile.yaml (and avatar.svg if given).
+// write creates a content dir holding profile.yaml.
 func write(t *testing.T, profile string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -79,14 +76,6 @@ owner: { headline: h }
 		"public CV":                        {minimal + "extras: [{ id: toy, title: T, cv: true, public: true }]\n", "cannot be public"},
 		"two CVs":                          {minimal + "extras: [{ id: a, title: T, cv: true }, { id: b, title: T, cv: true }]\n", "only one extra"},
 		"javascript link":                  {minimal + "links: [{ label: L, url: 'javascript:alert(1)' }]\n", "absolute https URL"},
-		"avatar traversal": {`
-languages: [en]
-owner: { name: A, headline: h, avatar: ../secret.svg }
-`, "plain file name"},
-		"avatar not svg": {`
-languages: [en]
-owner: { name: A, headline: h, avatar: me.png }
-`, ".txt pixel grid or an .svg"},
 		"bad date": {minimal + `
 cv:
   - title: T
