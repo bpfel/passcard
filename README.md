@@ -14,7 +14,7 @@ A self-hosted digital business card with tiered access.
 - **Stats** in the Owner app: daily page views (Public and Full), pages, languages, referring sites, the Access Request funnel, and a feed of Pass activity. Counters are cookieless daily totals with no IP or visitor id. Bots and link previews are counted apart, and they never use up a Pass.
 - **Pass logs** record time, device and, optionally, a rough place from a local GeoIP database. They are deleted 90 days after the Pass is revoked or expires. You get a push when an *application* Pass is looked at again after 12 quiet hours.
 - **Backups**: a copy of the database every day, the last 14 kept. See [Backups](#backups).
-- **Extras**: a place for anything personal. Put your own static pages next to your content, and the Card links to them, for everyone or for Pass holders only. One of them can be your own interactive CV. This repository holds the engine and a small example; the extras of a real site, such as its interactive CV, live with its content and aren't part of it. See [docs/extras.md](docs/extras.md).
+- **Extras**: a place for anything personal. Put your own static pages next to your content, and the Card links to them, for everyone or for Pass holders only. Personal content belongs in a private repository of your own; this one holds only the engine and a small example. See [docs/extras.md](docs/extras.md).
 
 Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript; the Owner app runs only its own.
 
