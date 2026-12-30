@@ -85,6 +85,12 @@ document.addEventListener("click", (e) => {
     .finally(() => { btn.disabled = false; });
 });
 
+// What cannot be undone asks first.
+document.addEventListener("submit", (e) => {
+  const question = e.target.dataset.confirm;
+  if (question && !window.confirm(question)) e.preventDefault();
+});
+
 // Remember the last Contact Card choice, so "Share" opens it directly.
 document.addEventListener("DOMContentLoaded", () => {
   const remembered = document.querySelector("[data-remember-share]");

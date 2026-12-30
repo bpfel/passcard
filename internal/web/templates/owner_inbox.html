@@ -16,7 +16,7 @@
 <article class="message{{if .Unread}} unread{{end}}">
   <p><strong>{{.Name}}</strong> · <a href="mailto:{{.Email}}">{{.Email}}</a> <span class="small">· {{.When}} · {{.Lang}}</span></p>
   <p class="pre">{{.Body}}</p>
-  <form method="post" action="/owner/inbox/messages/{{.ID}}/delete"><button class="link">Delete</button></form>
+  <form method="post" action="/owner/inbox/messages/{{.ID}}/delete" data-confirm="Delete this message?"><button class="link">Delete</button></form>
 </article>
 {{end}}
 {{else}}<p class="small">No messages.</p>{{end}}

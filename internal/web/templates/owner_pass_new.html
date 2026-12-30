@@ -1,7 +1,7 @@
 {{define "main"}}
 <form method="post" action="/owner/passes" class="stack">
-  <label>Who is it for? <input name="label" required maxlength="120" placeholder="{{if eq .Body.Kind "application"}}Acme AG – Head of X, Dec 2026{{else}}Name, company{{end}}" autofocus></label>
-  <label>Company <span class="small">optional; extras may show it to the visitor</span> <input name="company" maxlength="120" placeholder="Acme AG"></label>
+  <label>Who is it for? <input name="label" value="{{.Body.Label}}" required maxlength="120" placeholder="{{if eq .Body.Kind "application"}}Acme AG – Head of X, Dec 2026{{else}}Name, company{{end}}" autofocus></label>
+  <label>Company <span class="small">optional; extras may show it to the visitor</span> <input name="company" value="{{.Body.Company}}" maxlength="120" placeholder="Acme AG"></label>
   <label>Kind
     <select name="kind">
       <option value="manual"{{if eq .Body.Kind "manual"}} selected{{end}}>Manual</option>
@@ -11,13 +11,13 @@
   </label>
   <label>Expires
     <select name="expires">
-      <option value="never"{{if ne .Body.Kind "in_person"}} selected{{end}}>Never (revoke by hand)</option>
-      <option value="30d"{{if eq .Body.Kind "in_person"}} selected{{end}}>In 30 days</option>
-      <option value="90d">In 90 days</option>
-      <option value="1y">In a year</option>
+      <option value="never"{{if eq .Body.Expires "never"}} selected{{end}}>Never (revoke by hand)</option>
+      <option value="30d"{{if eq .Body.Expires "30d"}} selected{{end}}>In 30 days</option>
+      <option value="90d"{{if eq .Body.Expires "90d"}} selected{{end}}>In 90 days</option>
+      <option value="1y"{{if eq .Body.Expires "1y"}} selected{{end}}>In a year</option>
     </select>
   </label>
-  <label>Note (only you see it) <textarea name="note" rows="2" maxlength="500"></textarea></label>
+  <label>Note (only you see it) <textarea name="note" rows="2" maxlength="500">{{.Body.Note}}</textarea></label>
   <button class="primary">Create Pass</button>
 </form>
 {{end}}

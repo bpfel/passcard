@@ -11,6 +11,7 @@ import (
 
 	"github.com/bpfel/passcard/internal/full"
 	mailer "github.com/bpfel/passcard/internal/mail"
+	"github.com/bpfel/passcard/internal/pow"
 	"github.com/bpfel/passcard/internal/store"
 )
 
@@ -104,6 +105,9 @@ func (s *Server) screen(r *http.Request, lang string) (msg string, spam bool) {
 		return ui[lang]["err_rate"], false
 	}
 	if err := s.pow.Verify(r.PostFormValue("pow")); err != nil {
+		if errors.Is(err, pow.ErrExpired) {
+			return ui[lang]["err_pow_old"], false
+		}
 		return ui[lang]["err_pow"], false
 	}
 	return "", false
@@ -328,6 +332,6 @@ func (s *Server) privacy(lang string) http.HandlerFunc {
 		if t := s.profile.Terms; t != nil {
 			p.KeepYears = t.KeepYears
 		}
-		s.render(w, r, http.StatusOK, "privacy", lang, "/privacy", p)
+		s.renderEither(w, r, http.StatusOK, "privacy", lang, "/privacy", p)
 	}
 }

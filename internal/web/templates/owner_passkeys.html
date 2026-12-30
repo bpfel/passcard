@@ -4,11 +4,11 @@
   <tbody>
   {{range .Body}}
     <tr><td>{{.Name}}</td><td>{{.Created}}</td><td>{{or .LastUsed "–"}}</td>
-    <td><form method="post" action="/owner/passkeys/delete"><input type="hidden" name="id" value="{{.ID}}"><button class="link danger">Remove</button></form></td></tr>
+    <td><form method="post" action="/owner/passkeys/delete" data-confirm="Remove this passkey?"><input type="hidden" name="id" value="{{.ID}}"><button class="link danger">Remove</button></form></td></tr>
   {{end}}
   </tbody>
 </table>
 <p class="small">Lost a device? Remove its passkey here, then <a href="/owner/share/pool">replace the offline Passes</a> saved on it.</p>
 <p><button type="button" data-passkey="register">Add a passkey on this device</button></p>
-<form method="post" action="/owner/passkeys/codes"><button class="link">Make new recovery codes</button> <span class="small">(the old ones stop working)</span></form>
+<form method="post" action="/owner/passkeys/codes" data-confirm="Make new recovery codes? The old ones stop working."><button class="link">Make new recovery codes</button> <span class="small">(the old ones stop working)</span></form>
 {{end}}

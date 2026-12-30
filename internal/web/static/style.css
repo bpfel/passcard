@@ -44,6 +44,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+body { overflow-wrap: anywhere; }      /* a word without spaces must not widen the page */
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -221,18 +222,21 @@ footer nav {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: .3rem .9rem;
   border-top: 1px solid var(--line);
   padding-top: 1rem;
   font-size: .9rem;
 }
 footer .icon { display: inline-flex; color: var(--muted); }
 footer .icon:hover { color: var(--accent); }
-.langs { display: flex; gap: .75rem; text-transform: uppercase; }
+.langs { display: flex; flex: none; align-items: center; gap: .75rem; text-transform: uppercase; white-space: nowrap; }
 .langs [aria-current] { color: var(--muted); }
 
 @media print {
   :root { --bg: #fff; --fg: #000; --muted: #444; --line: #ccc; --accent: #0f6f75; }
-  .button, .full-banner { display: none; }
+  .actions, .button, button, .full-banner { display: none !important; }
+  h2, h3 { break-after: avoid; }
+  p, li { orphans: 2; widows: 2; }
   footer, .top { display: none; }
   a { color: inherit; text-decoration: none; }
 }
@@ -323,7 +327,7 @@ label input, label textarea, label select { margin-top: .25rem; color: var(--fg)
 /* ---- Full tier ---- */
 .full-banner {
   font-size: .9rem; color: var(--muted);
-  border: 1px solid var(--line); border-radius: 99px; padding: .3rem 1rem; margin: 0; width: fit-content; }
+  border: 1px solid var(--line); border-radius: 1.1rem; padding: .3rem 1rem; margin: 0; width: fit-content; min-width: 0; }
 .full-banner strong { color: var(--fg); }
 .contact { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1.25rem; margin: 1.8rem 0 0; width: fit-content; }
 .contact dt { color: var(--muted); }
@@ -348,7 +352,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: .4rem; }
 label.choice { display: block; font-weight: normal; padding: .2rem 0; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .pow-status { color: var(--muted); min-height: 1.2em; }
-footer nav a + a { margin-left: .6rem; }
+footer nav a { padding: .3rem 0; }
 /* Owner inbox */
 .badge { background: var(--accent); color: var(--on-accent); border-radius: 1rem; padding: 0 .45rem; font-size: .8rem; vertical-align: middle; }
 .pre { white-space: pre-wrap; }

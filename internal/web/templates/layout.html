@@ -20,7 +20,7 @@
 </main>
 <footer>
   <nav aria-label="{{.T.language}}">
-    {{if eq .Page "cv"}}<a href="/{{.Lang}}/">{{.T.card}}</a>{{else if and (ne .Page "card") (ne .Page "terms")}}<a href="/{{.Lang}}/">{{.T.back}}</a>{{end}}
+    {{if eq .Page "cv"}}<a href="/{{.Lang}}/">{{.T.card}}</a>{{else if and (ne .Page "card") (or (ne .Page "terms") .Holder)}}<a href="/{{.Lang}}/">{{.T.back}}</a>{{end}}
     <a href="/{{.Lang}}/privacy">{{.T.privacy}}</a>
     <a href="/{{.Lang}}/contact">{{.T.contact}}</a>
     {{if and .Terms .Holder}}<a href="/{{.Lang}}/terms">{{.T.terms}}</a>{{end}}

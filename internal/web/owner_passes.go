@@ -66,7 +66,11 @@ func (s *Server) ownerPassNew(w http.ResponseWriter, r *http.Request) {
 	if _, ok := kindNames[kind]; !ok || kind == store.KindPool || kind == store.KindRequest {
 		kind = store.KindManual
 	}
-	s.renderOwner(w, r, http.StatusOK, "owner_pass_new", "New Pass", map[string]string{"Kind": kind})
+	expires := "never"
+	if kind == store.KindInPerson {
+		expires = "30d"
+	}
+	s.renderOwner(w, r, http.StatusOK, "owner_pass_new", "New Pass", map[string]string{"Kind": kind, "Expires": expires})
 }
 
 // parseExpiry reads the expiry choice of the Pass forms.
@@ -100,13 +104,14 @@ func (s *Server) ownerPassCreate(w http.ResponseWriter, r *http.Request) {
 	if _, ok := kindNames[kind]; !ok || kind == store.KindPool || kind == store.KindRequest {
 		kind = store.KindManual
 	}
+	again := map[string]string{"Kind": kind, "Label": label, "Company": r.PostFormValue("company"), "Note": r.PostFormValue("note"), "Expires": r.PostFormValue("expires")}
 	if label == "" {
-		s.renderOwner(w, r, http.StatusBadRequest, "owner_pass_new", "New Pass", map[string]string{"Kind": kind}, "Give the Pass a label, so you know whose it is.")
+		s.renderOwner(w, r, http.StatusBadRequest, "owner_pass_new", "New Pass", again, "Give the Pass a label, so you know whose it is.")
 		return
 	}
 	exp, err := s.parseExpiry(r)
 	if err != nil {
-		s.renderOwner(w, r, http.StatusBadRequest, "owner_pass_new", "New Pass", map[string]string{"Kind": kind}, err.Error())
+		s.renderOwner(w, r, http.StatusBadRequest, "owner_pass_new", "New Pass", again, err.Error())
 		return
 	}
 	p, err := s.store.NewPass(r.Context(), label, r.PostFormValue("company"), kind, r.PostFormValue("note"), exp)
