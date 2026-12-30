@@ -153,14 +153,17 @@ func (s *Server) cvPDF(lang string) http.HandlerFunc {
 }
 
 // photo serves the Owner's photo to Pass holders only; others get a plain 404.
-func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Vary", "Cookie")
-	if len(s.profile.PhotoBytes) == 0 || s.holder(r) == nil {
-		s.notFound(w, r, s.pathLang(r))
-		return
+func (s *Server) photo(name string, photo func() []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Vary", "Cookie")
+		b := photo()
+		if len(b) == 0 || s.holder(r) == nil {
+			s.notFound(w, r, s.pathLang(r))
+			return
+		}
+		w.Header().Set("Cache-Control", "private, no-cache")
+		http.ServeContent(w, r, name, s.started, bytes.NewReader(b))
 	}
-	w.Header().Set("Cache-Control", "private, no-cache")
-	http.ServeContent(w, r, s.profile.Owner.Photo, s.started, bytes.NewReader(s.profile.PhotoBytes))
 }
 
 // fullCard is the Full Card with the Contact Card as a QR code.

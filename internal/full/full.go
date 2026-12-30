@@ -11,6 +11,7 @@ import (
 type Card struct {
 	public.Card
 	HasPhoto    bool
+	PhonePhoto  bool // there is one in 4:5 for phones
 	HolderLabel string
 }
 
@@ -51,6 +52,7 @@ func NewCard(p *content.Profile, lang, holder string) Card {
 	return Card{
 		Card:        public.NewCard(p, lang),
 		HasPhoto:    len(p.PhotoBytes) > 0,
+		PhonePhoto:  len(p.PhotoPhoneBytes) > 0,
 		HolderLabel: holder,
 	}
 }

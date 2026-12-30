@@ -288,6 +288,17 @@ func TestPhoto(t *testing.T) {
 	if !strings.Contains(get(t, holder, "/en/").Body.String(), `src="/photo"`) {
 		t.Error("holder's card lacks the photo")
 	}
+	if get(t, holder, "/photo/phone").Code != http.StatusNotFound || strings.Contains(get(t, holder, "/en/").Body.String(), "/photo/phone") {
+		t.Error("offers a phone photo that is not there")
+	}
+	s.profile.PhotoPhoneBytes = []byte("\xff\xd8\xff-phone")
+	if rec := get(t, h, "/photo/phone"); rec.Code != http.StatusNotFound || strings.HasPrefix(rec.Body.String(), "\xff") {
+		t.Errorf("phone photo without a Pass: %d", rec.Code)
+	}
+	if get(t, holder, "/photo/phone").Body.String() != "\xff\xd8\xff-phone" || !strings.Contains(get(t, holder, "/en/").Body.String(), `srcset="/photo/phone"`) {
+		t.Error("holder's card lacks the phone photo")
+	}
+	s.profile.PhotoPhoneBytes = nil
 	s.profile.PhotoBytes = nil
 	if get(t, holder, "/photo").Code != http.StatusNotFound || strings.Contains(get(t, holder, "/en/").Body.String(), "/photo") {
 		t.Error("offers a photo that is not there")

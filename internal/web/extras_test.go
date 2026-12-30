@@ -146,7 +146,12 @@ func TestExtraAsCV(t *testing.T) {
 	h, holder := s.Handler(), asHolder(t, s)
 	const own, builtin = `href="/en/x/hello/"`, `href="/en/cv"`
 	card := get(t, holder, "/en/").Body.String()
-	if _, tiles, _ := strings.Cut(card, `class="doors"`); strings.Count(card, own) != 1 || strings.Contains(tiles, own) || !strings.Contains(tiles, builtin) {
+	_, tiles, _ := strings.Cut(card, `class="doors"`)
+	tiles, last, _ := strings.Cut(tiles, "</ul>")
+	if !strings.Contains(last, own) || !strings.Contains(last, `popovertarget="reach"`) || strings.Contains(card, `href="/en/request"`) {
+		t.Error("the buttons should follow the tiles, without the public one")
+	}
+	if strings.Count(card, own) != 1 || strings.Contains(tiles, own) || !strings.Contains(tiles, builtin) {
 		t.Error("an ordinary extra should be a button, and only the CV a tile")
 	}
 	s.profile.Extras[0].CV = true

@@ -234,7 +234,8 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFS, "static")
 	mux.Handle("GET /static/", cacheFor(24*time.Hour, http.StripPrefix("/static/", http.FileServerFS(static))))
-	mux.HandleFunc("GET /photo", s.photo)
+	mux.HandleFunc("GET /photo", s.photo(s.profile.Owner.Photo, func() []byte { return s.profile.PhotoBytes }))
+	mux.HandleFunc("GET /photo/phone", s.photo(s.profile.Owner.PhotoPhone, func() []byte { return s.profile.PhotoPhoneBytes }))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
