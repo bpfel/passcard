@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bpfel/passcard/internal/full"
 	mailer "github.com/bpfel/passcard/internal/mail"
 	"github.com/bpfel/passcard/internal/store"
 )
@@ -65,6 +66,7 @@ type formPage struct {
 	Error   string          // about the whole form
 	Errors  map[string]bool // fields to correct
 	Holder  bool
+	Contact *full.Contact // for Pass holders
 }
 
 type reasonOpt struct {
@@ -240,9 +242,19 @@ func (s *Server) langOr(lang string) string {
 	return s.profile.Languages[0]
 }
 
+// renderContact shows the contact form, for Pass holders with the Owner's
+// contact details beside it.
+func (s *Server) renderContact(w http.ResponseWriter, r *http.Request, status int, lang string, f formPage) {
+	label := ""
+	if h := s.holder(r); h != nil {
+		label, f.Contact = h.Pass.DisplayLabel(), full.NewContact(s.profile)
+	}
+	s.renderWith(w, r, status, "contact", lang, "/contact", f, label)
+}
+
 func (s *Server) contactForm(lang string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s.render(w, r, http.StatusOK, "contact", lang, "/contact", s.formPage(lang, map[string]string{}, ""))
+		s.renderContact(w, r, http.StatusOK, lang, s.formPage(lang, map[string]string{}, ""))
 	}
 }
 
@@ -251,7 +263,7 @@ func (s *Server) contactSubmit(lang string) http.HandlerFunc {
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 		values := map[string]string{"name": field(r, "name", 100), "email": strings.ToLower(field(r, "email", 200)), "message": field(r, "message", 2000)}
 		fail := func(msg string) {
-			s.render(w, r, http.StatusBadRequest, "contact", lang, "/contact", s.formPage(lang, values, msg))
+			s.renderContact(w, r, http.StatusBadRequest, lang, s.formPage(lang, values, msg))
 		}
 		msg, spam := s.screen(r, lang)
 		if spam {
@@ -266,7 +278,7 @@ func (s *Server) contactSubmit(lang string) http.HandlerFunc {
 		if anyTrue(errs) {
 			f := s.formPage(lang, values, "")
 			f.Errors = errs
-			s.render(w, r, http.StatusBadRequest, "contact", lang, "/contact", f)
+			s.renderContact(w, r, http.StatusBadRequest, lang, f)
 			return
 		}
 		m := &store.Message{Lang: lang, Name: values["name"], Email: values["email"], Body: values["message"]}
@@ -283,11 +295,16 @@ func (s *Server) contactSubmit(lang string) http.HandlerFunc {
 }
 
 type privacyPage struct {
+	KeepYears         int // proof of the terms; 0: no terms
 	Controller, Email string
 }
 
 func (s *Server) privacy(lang string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s.render(w, r, http.StatusOK, "privacy", lang, "/privacy", privacyPage{Controller: s.profile.Owner.Name, Email: s.profile.Contact.PrivacyEmail})
+		p := privacyPage{Controller: s.profile.Owner.Name, Email: s.profile.Contact.PrivacyEmail}
+		if t := s.profile.Terms; t != nil {
+			p.KeepYears = t.KeepYears
+		}
+		s.render(w, r, http.StatusOK, "privacy", lang, "/privacy", p)
 	}
 }

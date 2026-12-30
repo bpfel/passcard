@@ -17,7 +17,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bpfel/passcard/internal/pixel"
 	"gopkg.in/yaml.v3"
 )
 
@@ -40,6 +39,8 @@ type Profile struct {
 	CV        []Section `yaml:"cv"`
 	// NotFoundNote optionally replaces the text of the "not found" page.
 	NotFoundNote Text `yaml:"notfound_note"`
+	// Terms, if set, must be agreed to before a Pass opens anything.
+	Terms *Terms `yaml:"terms"`
 	// Extras are the Owner's own pages, see docs/extras.md.
 	Extras []Extra `yaml:"extras"`
 	// Contact is never shown on Public pages: it feeds Full and Contact Cards.
@@ -50,10 +51,8 @@ type Profile struct {
 	// CVPDFName is the download's file name (default "CV.pdf").
 	CVPDFName Text `yaml:"cv_pdf_name"`
 
-	// AvatarSVG holds the avatar as SVG, read or rendered at load time.
-	AvatarSVG []byte `yaml:"-"`
-	// AvatarGrid is set when the avatar is a pixel grid (needed for app icons).
-	AvatarGrid *pixel.Grid `yaml:"-"`
+	// PhotoBytes holds the Owner's photo, read at load time.
+	PhotoBytes []byte `yaml:"-"`
 	// CVPDFBytes holds the CV PDF by language, read at load time.
 	CVPDFBytes map[string][]byte `yaml:"-"`
 }
@@ -111,9 +110,9 @@ type Owner struct {
 	Headline Text   `yaml:"headline"`
 	Location Text   `yaml:"location"`
 	Bio      Text   `yaml:"bio"`
-	// Avatar is a file name inside the content directory: a pixel grid
-	// (.txt, preferred: also used for app icons) or an .svg.
-	Avatar string `yaml:"avatar"`
+	// Photo is a .jpg, .png or .webp inside the content directory. It is
+	// shown on the Card in Full and is never Public.
+	Photo string `yaml:"photo"`
 }
 
 // Link is an outbound link shown in the footer of public pages.
@@ -177,6 +176,8 @@ const ExtrasDir = "extras"
 type Extra struct {
 	ID    string `yaml:"id"`    // directory name and part of the address
 	Title Text   `yaml:"title"` // label of its button on the Card
+	// Image is the picture on the interactive CV's tile, among the extra's own files.
+	Image string `yaml:"image"`
 	// Public extras are open to everyone; the others need a Pass.
 	Public bool `yaml:"public"`
 	// CV makes this extra the interactive CV: its button on the Card replaces
@@ -203,8 +204,8 @@ func Load(dir string) (*Profile, error) {
 	if err := p.validate(); err != nil {
 		return nil, fmt.Errorf("invalid %s: %w", ProfileFile, err)
 	}
-	if p.Owner.Avatar != "" {
-		if err := p.readAvatar(dir); err != nil {
+	if p.Owner.Photo != "" {
+		if err := p.readPhoto(dir); err != nil {
 			return nil, err
 		}
 	}
@@ -216,6 +217,11 @@ func Load(dir string) (*Profile, error) {
 		x.Dir = filepath.Join(dir, ExtrasDir, x.ID)
 		if fi, err := os.Stat(filepath.Join(x.Dir, "index.html")); err != nil || !fi.Mode().IsRegular() {
 			return nil, fmt.Errorf("extra %q: needs a file %s/%s/index.html", x.ID, ExtrasDir, x.ID)
+		}
+		if x.Image != "" {
+			if _, err := readInside(x.Dir, x.Image); err != nil {
+				return nil, fmt.Errorf("extra %q: image: %w", x.ID, err)
+			}
 		}
 	}
 	return &p, nil
@@ -248,31 +254,29 @@ func (p *Profile) readCVPDF(dir string) error {
 	return nil
 }
 
-func (p *Profile) readAvatar(dir string) error {
-	name := p.Owner.Avatar
-	if ext := strings.ToLower(filepath.Ext(name)); ext != ".txt" && ext != ".svg" {
-		return fmt.Errorf("owner.avatar must be a .txt pixel grid or an .svg file, got %q", name)
-	}
-	b, err := ReadFile(dir, name)
-	if err != nil {
-		return fmt.Errorf("owner.avatar: %w", err)
-	}
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".txt":
-		g, err := pixel.Parse(b)
-		if err != nil {
-			return fmt.Errorf("avatar %q: %w", name, err)
-		}
-		p.AvatarGrid, p.AvatarSVG = g, g.SVG(p.Owner.Name)
-	case ".svg":
-		if !bytes.Contains(b, []byte("<svg")) {
-			return fmt.Errorf("avatar %q is not an SVG", name)
-		}
-		p.AvatarSVG = b
+func (p *Profile) readPhoto(dir string) error {
+	switch strings.ToLower(filepath.Ext(p.Owner.Photo)) {
+	case ".jpg", ".jpeg", ".png", ".webp":
 	default:
-		return fmt.Errorf("owner.avatar must be a .txt pixel grid or an .svg file, got %q", name)
+		return fmt.Errorf("owner.photo must be a .jpg, .png or .webp file, got %q", p.Owner.Photo)
 	}
+	b, err := readInside(dir, p.Owner.Photo)
+	if err != nil {
+		return fmt.Errorf("owner.photo: %w", err)
+	}
+	p.PhotoBytes = b
 	return nil
+}
+
+// readInside reads a file anywhere below dir. Nothing leads out of it, not
+// even a symlink.
+func readInside(dir, name string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	return root.ReadFile(name)
 }
 
 // ReadFile reads a file that must sit directly in the content directory.
@@ -325,6 +329,20 @@ func (p *Profile) validate() error {
 	text("owner.bio", p.Owner.Bio, false)
 
 	text("notfound_note", p.NotFoundNote, false)
+	if t := p.Terms; t != nil {
+		text("terms.title", t.Title, true)
+		text("terms.intro", t.Intro, true)
+		for i, x := range t.Points {
+			text(fmt.Sprintf("terms.points[%d]", i), x, true)
+		}
+		for i, x := range t.Notes {
+			text(fmt.Sprintf("terms.notes[%d]", i), x, true)
+		}
+		text("terms.agree", t.Agree, true)
+		if t.KeepYears < 1 || t.KeepYears > 20 {
+			add("terms.keep_years: must be from 1 to 20")
+		}
+	}
 
 	for i, l := range p.Links {
 		where := fmt.Sprintf("links[%d]", i)

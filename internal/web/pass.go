@@ -3,12 +3,14 @@ package web
 import (
 	"bytes"
 	"errors"
+	"html/template"
 	"net/http"
 	"time"
 
 	"github.com/bpfel/passcard/internal/full"
 	"github.com/bpfel/passcard/internal/notify"
 	"github.com/bpfel/passcard/internal/public"
+	"github.com/bpfel/passcard/internal/share"
 	"github.com/bpfel/passcard/internal/store"
 )
 
@@ -20,8 +22,18 @@ const passCookie = "pass"
 // expiring the Pass ends Full immediately regardless.
 const passCookieTTL = 365 * 24 * time.Hour
 
-// holder returns the Pass holder behind the request, or nil.
+// holder returns the Pass holder behind the request, or nil. With terms, only
+// a device that agreed to their current wording counts.
 func (s *Server) holder(r *http.Request) *store.Holder {
+	if h := s.device(r); h != nil && s.agreed(h) {
+		return h
+	}
+	return nil
+}
+
+// device returns the Pass this device carries, agreed to the terms or not. For
+// anything in Full, use holder.
+func (s *Server) device(r *http.Request) *store.Holder {
 	h, err := s.store.HolderBySession(r.Context(), s.cookie(r, passCookie))
 	if err != nil {
 		s.log.Error("pass session", "err", err)
@@ -41,7 +53,9 @@ func (s *Server) record(r *http.Request, h *store.Holder, kind, detail string) {
 	}
 }
 
-// openPass handles /p/{token}: the link inside every Pass.
+// openPass handles /p/{token}: the link inside every Pass. If the Owner has
+// terms, GET shows them and POST agrees to them; until then nothing is opened,
+// stored or logged.
 func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	lang := negotiate(r.Header.Get("Accept-Language"), s.profile.Languages)
 	w.Header().Set("Cache-Control", "no-store")
@@ -66,12 +80,31 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	lang = s.queryLang(r, lang)
+	h := s.device(r)
+	if h != nil && h.Pass.ID != p.ID {
+		h = nil
+	}
 	// Re-opening the link on a device that already holds this Pass changes nothing.
-	if h := s.holder(r); h != nil && h.Pass.ID == p.ID {
+	if h != nil && s.agreed(h) {
 		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
 		return
 	}
-	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)))
+	var a *store.Agreement
+	if s.profile.Terms != nil {
+		if a = s.agreement(w, r, lang); a == nil {
+			return
+		}
+	}
+	if h != nil { // new wording on a known device
+		if err := s.store.Agree(r.Context(), h, *a); err != nil {
+			s.fail(w, err)
+			return
+		}
+		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
+		return
+	}
+	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)), a)
 	if errors.Is(err, store.ErrTooMany) {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
@@ -111,12 +144,64 @@ func (s *Server) cvPDF(lang string) http.HandlerFunc {
 	}
 }
 
+// photo serves the Owner's photo to Pass holders only; others get a plain 404.
+func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "Cookie")
+	if len(s.profile.PhotoBytes) == 0 || s.holder(r) == nil {
+		s.notFound(w, r, s.pathLang(r))
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-cache")
+	http.ServeContent(w, r, s.profile.Owner.Photo, s.started, bytes.NewReader(s.profile.PhotoBytes))
+}
+
+// fullCard is the Full Card with the Contact Card as a QR code.
+type fullCard struct {
+	full.Card
+	QR template.HTML
+}
+
+// holderCard is the Contact Card a Pass holder gets: the same details the
+// contact page shows them.
+func (s *Server) holderCard() share.Contact {
+	return s.contactCard(contactOpts{Mobile: true, Email: true, Work: true}, nil)
+}
+
+// contactVCF hands the Contact Card to Pass holders as a file. Phones offer to
+// save it as a contact.
+func (s *Server) contactVCF(lang string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Vary", "Cookie")
+		h := s.holder(r)
+		if h == nil {
+			s.notFound(w, r, lang)
+			return
+		}
+		s.record(r, h, "download", "contact.vcf")
+		w.Header().Set("Content-Type", "text/vcard; charset=utf-8")
+		// inline: an iPhone then shows the contact at once instead of a file.
+		w.Header().Set("Content-Disposition", `inline; filename="contact.vcf"`)
+		w.Header().Set("Cache-Control", "private, no-store")
+		_, _ = w.Write([]byte(share.VCard(s.holderCard())))
+	}
+}
+
 func (s *Server) card(lang string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Vary", "Cookie")
-		if h := s.holder(r); h != nil {
+		// ?public shows the Card as everyone else sees it.
+		asPublic := r.URL.Query().Has("public")
+		if !asPublic && s.askTerms(w, r, lang) {
+			return
+		}
+		if h := s.holder(r); h != nil && !asPublic {
 			s.record(r, h, "view", lang)
-			s.renderFull(w, r, "card_full", lang, "", h, full.NewCard(s.profile, lang, h.Pass.DisplayLabel()))
+			qr, err := share.QRSVG(share.VCard(s.holderCard()))
+			if err != nil {
+				s.fail(w, err)
+				return
+			}
+			s.renderFull(w, r, "card_full", lang, "", h, fullCard{full.NewCard(s.profile, lang, h.Pass.DisplayLabel()), template.HTML(qr)}) //nolint:gosec // built here from the profile
 			return
 		}
 		s.render(w, r, http.StatusOK, "card", lang, "", public.NewCard(s.profile, lang))
@@ -137,6 +222,9 @@ func (s *Server) holdersOnly(lang string, next func(http.ResponseWriter, *http.R
 		w.Header().Set("Vary", "Cookie")
 		w.Header().Set("Cache-Control", "private, no-store")
 		w.Header().Set("X-Robots-Tag", "noindex")
+		if s.askTerms(w, r, lang) {
+			return
+		}
 		h := s.holder(r)
 		if h == nil {
 			http.Redirect(w, r, "/"+lang+"/request", http.StatusSeeOther)

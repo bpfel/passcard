@@ -92,8 +92,6 @@ func (s *Server) ownerRoutes(mux *http.ServeMux) {
 
 	mux.Handle("GET /owner/manifest.webmanifest", page(s.ownerManifest))
 	mux.Handle("GET /owner/sw.js", page(s.ownerServiceWorker))
-	mux.Handle("GET /owner/icon-192.png", page(s.ownerIcon(192)))
-	mux.Handle("GET /owner/icon-512.png", page(s.ownerIcon(512)))
 
 	s.shareRoutes(mux, authed)
 	s.inboxRoutes(mux, authed)
@@ -141,10 +139,12 @@ type ownerData struct {
 	Notice   string
 	Body     any
 	SignedIn bool
+	Section  string // part of the app: "", "share", "inbox"…
 }
 
 func (s *Server) renderOwner(w http.ResponseWriter, r *http.Request, status int, page, title string, body any, msg ...string) {
 	d := ownerData{Name: s.profile.Owner.Name, Title: title, Body: body, SignedIn: s.isOwner(r)}
+	d.Section, _, _ = strings.Cut(strings.TrimPrefix(r.URL.Path, "/owner/"), "/")
 	if len(msg) > 0 {
 		d.Error = msg[0]
 	}
@@ -525,27 +525,10 @@ func (s *Server) failJSON(w http.ResponseWriter, err error) {
 	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 }
 
-// ownerIcon serves the PWA icons, rendered from the pixel avatar.
-func (s *Server) ownerIcon(size int) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		g := s.profile.AvatarGrid
-		if g == nil {
-			http.NotFound(w, r)
-			return
-		}
-		bg, _ := g.At(0, 0) // the avatar's own background, so maskable crops look right
-		w.Header().Set("Content-Type", "image/png")
-		w.Header().Set("Cache-Control", "public, max-age=86400")
-		_, _ = w.Write(g.PNG(size, bg))
-	}
-}
-
 func (s *Server) ownerManifest(w http.ResponseWriter, r *http.Request) {
 	icons := []map[string]string{}
-	if s.profile.AvatarGrid != nil {
-		for _, sz := range []string{"192", "512"} {
-			icons = append(icons, map[string]string{"src": "/owner/icon-" + sz + ".png", "sizes": sz + "x" + sz, "type": "image/png", "purpose": "any maskable"})
-		}
+	for _, sz := range []string{"192", "512"} {
+		icons = append(icons, map[string]string{"src": s.asset("icon-" + sz + ".png"), "sizes": sz + "x" + sz, "type": "image/png", "purpose": "any maskable"})
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Content-Type", "application/manifest+json")
@@ -555,8 +538,8 @@ func (s *Server) ownerManifest(w http.ResponseWriter, r *http.Request) {
 		"start_url":        "/owner/",
 		"scope":            "/owner/",
 		"display":          "standalone",
-		"background_color": "#121212",
-		"theme_color":      "#c71c49",
+		"background_color": "#06161d",
+		"theme_color":      "#0b2530",
 		"icons":            icons,
 	})
 }

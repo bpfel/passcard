@@ -10,10 +10,19 @@ import (
 // Card is the Full view of the Card page.
 type Card struct {
 	public.Card
+	HasPhoto    bool
+	HolderLabel string
+}
+
+// Contact is how to reach the Owner, shown beside the contact form.
+type Contact struct {
 	Mobile, Email string
 	Work          *content.WorkContact
-	HasPDF        bool
-	HolderLabel   string
+}
+
+// NewContact builds the contact details.
+func NewContact(p *content.Profile) *Contact {
+	return &Contact{Mobile: p.Contact.Private.Mobile, Email: p.Contact.Private.Email, Work: p.Contact.Work}
 }
 
 // CV is the Full view of the CV page.
@@ -41,10 +50,7 @@ type Entry struct {
 func NewCard(p *content.Profile, lang, holder string) Card {
 	return Card{
 		Card:        public.NewCard(p, lang),
-		Mobile:      p.Contact.Private.Mobile,
-		Email:       p.Contact.Private.Email,
-		Work:        p.Contact.Work,
-		HasPDF:      len(p.CVPDFBytes[lang]) > 0,
+		HasPhoto:    len(p.PhotoBytes) > 0,
 		HolderLabel: holder,
 	}
 }

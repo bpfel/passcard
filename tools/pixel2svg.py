@@ -12,7 +12,7 @@ Grid file format:
     .HSSSSH.
 
 Usage:
-    pixel2svg.py avatar.txt -o avatar.svg [--png preview.png --scale 12] [--title "Alt text"]
+    pixel2svg.py picture.txt -o picture.svg [--png preview.png --scale 12] [--title "Alt text"]
 
 Standard library only, apart from the optional PNG preview, which needs Pillow.
 """

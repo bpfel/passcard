@@ -66,7 +66,7 @@ func TestPassGrantsFull(t *testing.T) {
 	}
 	c := openPassLink(t, h, p, "Mozilla/5.0 (Linux; Android 15) Chrome/140")
 	for path, want := range map[string][]string{
-		"/en/":   {"jane@example.org", "Full view for", "Acme AG – Head of X", `href="/en/cv.pdf" download>Download CV<`, `href="/en/cv">Interactive CV<`},
+		"/en/":   {"Full view for", "Acme AG – Head of X", `href="/en/contact.vcf"`, `href="/en/cv">Classic CV<`},
 		"/de/cv": {"FULL-ONLY-DETAIL: modellbasierte", "Lebenslauf herunterladen"},
 	} {
 		rec := do(t, h, "GET", path, nil, withCookie(c))
@@ -94,6 +94,35 @@ func TestPassGrantsFull(t *testing.T) {
 	}
 	if kinds["open"] != 1 || kinds["view"] != 2 || kinds["download"] != 1 {
 		t.Errorf("logged events: %v", kinds)
+	}
+}
+
+// The contact details are for Pass holders: beside the form and as a card.
+func TestContactDetails(t *testing.T) {
+	s := newTestSite(t)
+	h, holder := s.Handler(), asHolder(t, s)
+	const email = "jane@example.org"
+	page := get(t, holder, "/de/contact")
+	if body := page.Body.String(); !strings.Contains(body, email) || !strings.Contains(body, "000 00 00") || !strings.Contains(body, "Melde dich") {
+		t.Error("holder's contact page lacks the details")
+	}
+	if cc := page.Header().Get("Cache-Control"); !strings.Contains(cc, "no-store") {
+		t.Errorf("contact page may be cached: %q", cc)
+	}
+	vcf := get(t, holder, "/en/contact.vcf")
+	if vcf.Code != 200 || !strings.HasPrefix(vcf.Header().Get("Content-Type"), "text/vcard") || !strings.Contains(vcf.Body.String(), email) {
+		t.Errorf("contact card: %d %v", vcf.Code, vcf.Header())
+	}
+	if rec := get(t, h, "/en/contact.vcf"); rec.Code != http.StatusNotFound {
+		t.Errorf("contact card without a Pass: %d", rec.Code)
+	}
+	for _, p := range []string{"/en/", "/en/contact", "/en/contact.vcf"} {
+		if body := get(t, h, p).Body.String(); strings.Contains(body, email) || strings.Contains(body, "000 00 00") || strings.Contains(body, `id="reach"`) {
+			t.Errorf("%s shows contact details without a Pass", p)
+		}
+	}
+	if card := get(t, holder, "/en/?public").Body.String(); strings.Contains(card, "contact.vcf") || !strings.Contains(card, "Request further access") {
+		t.Error("?public should show the Public card")
 	}
 }
 
@@ -220,5 +249,29 @@ func TestCVPDFPerLanguage(t *testing.T) {
 	s.profile.CVPDFBytes = nil
 	if strings.Contains(get(t, h, "/en/").Body.String(), "cv.pdf") || get(t, h, "/en/cv.pdf").Code != http.StatusNotFound {
 		t.Error("offers a PDF that is not there")
+	}
+}
+
+// The photo is Full only: neither its address nor a hint of it is Public.
+func TestPhoto(t *testing.T) {
+	s := newTestSite(t)
+	s.profile.Owner.Photo, s.profile.PhotoBytes = "me.jpg", []byte("\xff\xd8\xff-photo")
+	h, holder := s.Handler(), asHolder(t, s)
+	if rec := get(t, h, "/photo"); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "-photo") {
+		t.Errorf("photo without a Pass: %d", rec.Code)
+	}
+	if card := get(t, h, "/en/").Body.String(); strings.Contains(card, "/photo") || strings.Contains(card, "<img") {
+		t.Error("public card shows or mentions a picture")
+	}
+	rec := get(t, holder, "/photo")
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" || !strings.Contains(rec.Header().Get("Cache-Control"), "private") {
+		t.Errorf("photo with a Pass: %d %v", rec.Code, rec.Header())
+	}
+	if !strings.Contains(get(t, holder, "/en/").Body.String(), `src="/photo"`) {
+		t.Error("holder's card lacks the photo")
+	}
+	s.profile.PhotoBytes = nil
+	if get(t, holder, "/photo").Code != http.StatusNotFound || strings.Contains(get(t, holder, "/en/").Body.String(), "/photo") {
+		t.Error("offers a photo that is not there")
 	}
 }

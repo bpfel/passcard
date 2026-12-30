@@ -78,7 +78,7 @@ type notifier interface {
 
 // public and owner page templates, each parsed with its layout.
 var (
-	publicPages = []string{"card", "notfound", "pass_invalid", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy"}
+	publicPages = []string{"card", "notfound", "pass_invalid", "terms", "request", "request_sent", "request_confirm", "request_done", "request_expired", "contact", "contact_sent", "privacy"}
 	fullPages   = map[string]string{"card_full": "card", "cv_full": "cv"}
 	ownerPages  = []string{"owner_login", "owner_setup", "owner_recover", "owner_home", "owner_codes", "owner_passkeys", "owner_share", "owner_contact", "owner_link", "owner_passes", "owner_pass", "owner_pass_new", "owner_pool", "owner_inbox", "owner_request", "owner_stats"}
 )
@@ -224,7 +224,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFS, "static")
 	mux.Handle("GET /static/", cacheFor(24*time.Hour, http.StripPrefix("/static/", http.FileServerFS(static))))
-	mux.HandleFunc("GET /avatar.svg", s.avatar)
+	mux.HandleFunc("GET /photo", s.photo)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
@@ -237,10 +237,13 @@ func (s *Server) Handler() http.Handler {
 	for _, lang := range s.profile.Languages {
 		mux.HandleFunc("GET /"+lang+"/{$}", s.card(lang))
 		mux.HandleFunc("GET /"+lang+"/cv", s.cv(lang))
+		mux.HandleFunc("GET /"+lang+"/terms", s.readTerms(lang))
 		mux.HandleFunc("GET /"+lang+"/cv.pdf", s.cvPDF(lang))
+		mux.HandleFunc("GET /"+lang+"/contact.vcf", s.contactVCF(lang))
 		mux.Handle("/"+lang+"/x/", s.extraMux)
 	}
 	mux.HandleFunc("GET /p/{token}", s.openPass)
+	mux.HandleFunc("POST /p/{token}", s.openPass)
 	s.requestRoutes(mux)
 	s.ownerRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -273,19 +276,6 @@ func (s *Server) root(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/"+lang+"/", http.StatusFound)
 }
 
-func (s *Server) avatar(w http.ResponseWriter, r *http.Request) {
-	if len(s.profile.AvatarSVG) == 0 {
-		http.NotFound(w, r)
-		return
-	}
-	h := w.Header()
-	h.Set("Content-Type", "image/svg+xml")
-	// An SVG opened directly is a document: keep it inert.
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
-	h.Set("Cache-Control", "public, max-age=3600")
-	http.ServeContent(w, r, "avatar.svg", s.started, bytes.NewReader(s.profile.AvatarSVG))
-}
-
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request, lang string) {
 	_, suffix, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), lang+"/")
 	s.render(w, r, http.StatusNotFound, "notfound", lang, suffix, s.profile.NotFoundNote.In(lang))
@@ -307,8 +297,8 @@ type pageData struct {
 	Lang      string
 	T         map[string]string
 	Name      string
-	HasAvatar bool
 	Page      string
+	Terms     bool        // there are terms to agree to
 	Holder    string      // label of the Pass in use, on Full pages
 	Extras    []extraLink // buttons on the Card
 	CVExtra   *extraLink  // the Owner's own interactive CV, on Full pages
@@ -329,20 +319,24 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 
 func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any, holder string) {
 	data := pageData{
-		Holder:    holder,
-		Lang:      lang,
-		T:         ui[lang],
-		Name:      s.profile.Owner.Name,
-		HasAvatar: len(s.profile.AvatarSVG) > 0,
-		Page:      strings.TrimSuffix(page, "_full"),
-		Links:     s.profile.Links,
-		Extras:    s.extraLinks(lang, holder != ""),
-		CVExtra:   s.cvExtra(lang, holder != ""),
-		Body:      body,
+		Holder:  holder,
+		Terms:   s.profile.Terms != nil,
+		Lang:    lang,
+		T:       ui[lang],
+		Name:    s.profile.Owner.Name,
+		Page:    strings.TrimSuffix(page, "_full"),
+		Links:   s.profile.Links,
+		Extras:  s.extraLinks(lang, holder != ""),
+		CVExtra: s.cvExtra(lang, holder != ""),
+		Body:    body,
 	}
 	if len(s.profile.Languages) > 1 {
 		for _, l := range s.profile.Languages {
-			data.LangLinks = append(data.LangLinks, langLink{Lang: l, Href: "/" + l + "/" + strings.TrimPrefix(suffix, "/"), Current: l == lang})
+			href := "/" + l + "/" + strings.TrimPrefix(suffix, "/")
+			if page == "terms" && suffix == "" { // the address of a Pass has no language
+				href = "?lang=" + l
+			}
+			data.LangLinks = append(data.LangLinks, langLink{Lang: l, Href: href, Current: l == lang})
 		}
 	}
 	var buf bytes.Buffer

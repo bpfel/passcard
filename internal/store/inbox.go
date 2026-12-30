@@ -284,6 +284,7 @@ func (s *Store) Cleanup(ctx context.Context) (int64, error) {
 		{`DELETE FROM requests WHERE status = ? AND decided_at < ?`, []any{StatusDeclined, unix(now.Add(-DeclinedRetention))}},
 		{`DELETE FROM requests WHERE status = ? AND verified_at < ?`, []any{StatusPending, unix(now.Add(-DeclinedRetention))}},
 		{`DELETE FROM messages WHERE created_at < ?`, []any{unix(now.Add(-MessageRetention))}},
+		{`DELETE FROM agreements WHERE keep_until < ?`, []any{unix(now)}},
 	} {
 		res, err := s.db.ExecContext(ctx, q.sql, q.args...)
 		if err != nil {

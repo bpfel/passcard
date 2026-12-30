@@ -16,7 +16,6 @@ owner:
   bio:
     en: Engineer who builds calm machines out of noisy signals. Happiest where software, hardware and people meet.
     de: Ingenieurin, die aus verrauschten Signalen ruhige Maschinen baut. Am liebsten dort, wo Software, Hardware und Menschen zusammenkommen.
-  avatar: avatar.txt         # a pixel grid (or an .svg) in this directory
 
 links:
   - label: GitHub

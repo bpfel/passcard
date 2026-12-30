@@ -1,5 +1,11 @@
 {{define "title"}}{{.T.request_expired}} · {{.Name}}{{end}}
 {{define "main"}}
-<h1>{{.T.request_expired}}</h1>
-<p>{{.T.request_expired_text}}</p>
+<div class="hero page">
+  <div class="floor" aria-hidden="true"></div>
+  <div class="hero-text">
+    <h1>{{.T.request_expired}}</h1>
+    <p class="bio">{{.T.request_expired_text}}</p>
+    <p class="actions"><a class="button primary" href="/{{.Lang}}/request">{{.T.request_access}}</a> <a class="button" href="/{{.Lang}}/">{{.T.back}}</a></p>
+  </div>
+</div>
 {{end}}

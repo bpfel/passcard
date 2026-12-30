@@ -100,4 +100,21 @@ var migrations = []string{
 	ALTER TABLE push_subscriptions ADD COLUMN credential_id BLOB;
 	DELETE FROM owner_sessions;
 	DELETE FROM push_subscriptions;`,
+	// 6: terms a Pass holder agreed to. The proof stands on its own: it outlives the device and the log.
+	`ALTER TABLE devices ADD COLUMN agreed TEXT NOT NULL DEFAULT '';
+	ALTER TABLE devices ADD COLUMN agreed_at INTEGER NOT NULL DEFAULT 0;
+	CREATE TABLE agreements (
+		id INTEGER PRIMARY KEY,
+		pass_id INTEGER NOT NULL REFERENCES passes(id) ON DELETE CASCADE,
+		device_id INTEGER REFERENCES devices(id) ON DELETE SET NULL,
+		at INTEGER NOT NULL,
+		keep_until INTEGER NOT NULL,
+		version TEXT NOT NULL,
+		lang TEXT NOT NULL,
+		wording TEXT NOT NULL,
+		label TEXT NOT NULL DEFAULT '',
+		user_agent TEXT NOT NULL DEFAULT '',
+		place TEXT NOT NULL DEFAULT ''
+	);
+	CREATE INDEX agreements_pass ON agreements(pass_id, at);`,
 }

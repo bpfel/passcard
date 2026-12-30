@@ -1,8 +1,12 @@
 {{define "title"}}{{.T.notfound}} · {{.Name}}{{end}}
 {{define "main"}}
-<div class="lost">
-  <h1>{{.T.notfound}}</h1>
-  <img src="{{asset "latte.svg"}}" width="256" height="224" alt="{{.T.latte_alt}}">
-  <p class="note">{{if .Body}}{{.Body}}{{else}}{{.T.notfound_text}}{{end}}</p>
+<div class="hero page">
+  <div class="floor" aria-hidden="true"></div>
+  <div class="hero-text">
+    <h1>{{.T.notfound}}</h1>
+    <p class="bio">{{if .Body}}{{.Body}}{{else}}{{.T.notfound_text}}{{end}}</p>
+    <p class="actions"><a class="button primary" href="/{{.Lang}}/">{{.T.back}}</a></p>
+  </div>
+  <img class="latte" src="{{asset "latte.svg"}}" width="256" height="224" alt="{{.T.latte_alt}}">
 </div>
 {{end}}

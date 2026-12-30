@@ -143,7 +143,7 @@ func TestPassLogIsBounded(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	s.SetClock(func() time.Time { return now })
 	p, _ := s.NewPass(ctx, "Rita", KindManual, "", time.Time{})
-	v, err := s.OpenPass(ctx, p, "ua", "")
+	v, err := s.OpenPass(ctx, p, "ua", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,11 +165,11 @@ func TestPassLogIsBounded(t *testing.T) {
 		t.Errorf("the next day is not logged: %d", n)
 	}
 	for i := 0; i < MaxDevicesPerDay; i++ {
-		if _, err = s.OpenPass(ctx, p, "ua", ""); err != nil {
+		if _, err = s.OpenPass(ctx, p, "ua", "", nil); err != nil {
 			t.Fatal(i, err)
 		}
 	}
-	if _, err = s.OpenPass(ctx, p, "ua", ""); err != ErrTooMany {
+	if _, err = s.OpenPass(ctx, p, "ua", "", nil); err != ErrTooMany {
 		t.Errorf("unlimited devices: %v", err)
 	}
 }

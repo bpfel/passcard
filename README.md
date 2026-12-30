@@ -5,6 +5,7 @@ A self-hosted digital business card with tiered access.
 - **Card**: a public, minimal page about one person, at their own address, in several languages.
 - **Owner app** (`/owner/`): an installable PWA, signed in with passkeys only. It shows the Contact Card and the Card link as QR codes, and works offline.
 - **Full** tier: contact details and the CV (also as PDF), only for holders of a **Pass**. A Pass is a personal, revocable link (`/p/…`), labelled by the Owner. Every device and visit is logged.
+- **Terms** (optional): a short agreement of your own that visitors accept before a Pass opens anything, with proof of who agreed to which wording. See [docs/content-format.md](docs/content-format.md#terms).
 - **Access Requests**: visitors ask for Full access with a reason, name, company and email. The email is confirmed by magic link; the Owner approves in the app, which emails a Pass. A decline sends nothing.
 - **Messages**: a "talk to the developer" contact form, and a privacy page.
 - **Spam protection without third parties**: a proof-of-work check in the browser (about a second, no cookies), a honeypot field and rate limits.
@@ -37,8 +38,7 @@ PASSCARD_CONTENT=example/content PASSCARD_DATA=/tmp/passcard PASSCARD_LISTEN=127
 ## Your own card
 
 1. Copy `example/content/` into a **private** repository and make it yours ([content format](docs/content-format.md)).
-2. Draw an avatar as a text grid and convert it: `tools/pixel2svg.py avatar.txt -o avatar.svg --png preview.png`.
-3. Run the container with your content directory mounted read-only at `/content`, behind a TLS-terminating reverse proxy (Caddy, nginx). Bind it to `127.0.0.1` only.
+2. Run the container with your content directory mounted read-only at `/content`, behind a TLS-terminating reverse proxy (Caddy, nginx). Bind it to `127.0.0.1` only.
 
 One installation serves one person. There are no accounts or multi-tenancy.
 

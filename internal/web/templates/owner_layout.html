@@ -4,25 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#c71c49">
+<meta name="theme-color" content="#0b2530">
 <meta name="robots" content="noindex, nofollow">
 <title>{{.Title}} · Owner</title>
 <link rel="preload" href="/static/plex-sans-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/plex-sans-600-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{asset "style.css"}}">
 <link rel="manifest" href="/owner/manifest.webmanifest">
-<link rel="icon" href="/owner/icon-192.png" type="image/png">
+<link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{asset "icon-192.png"}}">
 <script src="{{asset "owner.js"}}" defer></script>
 </head>
-<body class="owner">
+<body class="owner{{if not .SignedIn}} signed-out{{end}}">
 {{if .SignedIn}}
-<nav class="owner-nav">
-  <a href="/owner/">Home</a>
-  <a href="/owner/share" data-last-share>Share</a>
-  <a href="/owner/inbox">Inbox</a>
-  <a href="/owner/passes">Passes</a>
-  <a href="/owner/stats">Stats</a>
-  <a href="/owner/passkeys">Passkeys</a>
+<nav class="owner-nav" aria-label="Owner app">
+  <a href="/owner/"{{if eq .Section ""}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z"/></svg>Home</a>
+  <a href="/owner/share" data-last-share{{if eq .Section "share"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/></svg>Share</a>
+  <a href="/owner/inbox"{{if eq .Section "inbox"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>Inbox</a>
+  <a href="/owner/passes"{{if eq .Section "passes"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4zM8 11h5M8 14h3"/></svg>Passes</a>
+  <a href="/owner/stats"{{if eq .Section "stats"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M10 20V9M15 20v-5M20 20V5"/></svg>Stats</a>
 </nav>
 {{end}}
 <main>

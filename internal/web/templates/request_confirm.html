@@ -1,6 +1,11 @@
 {{define "title"}}{{.T.request_confirm}} · {{.Name}}{{end}}
 {{define "main"}}
-<h1>{{.T.request_confirm}}</h1>
-<p>{{printf .T.request_confirm_text .Body.Name}}</p>
-<form method="post" action="/r/{{.Body.Token}}"><button class="primary" type="submit">{{.T.request_confirm_btn}}</button></form>
+<div class="hero page">
+  <div class="floor" aria-hidden="true"></div>
+  <div class="hero-text">
+    <h1>{{.T.request_confirm}}</h1>
+    <p class="bio">{{printf .T.request_confirm_text .Body.Name}}</p>
+    <form class="actions" method="post" action="/r/{{.Body.Token}}"><button class="primary" type="submit">{{.T.request_confirm_btn}}</button></form>
+  </div>
+</div>
 {{end}}

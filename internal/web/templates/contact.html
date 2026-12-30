@@ -1,17 +1,27 @@
 {{define "title"}}{{.T.contact_title}} · {{.Name}}{{end}}
 {{define "main"}}
-<h1>{{.T.contact_title}}</h1>
-<p>{{.T.contact_intro}}</p>
-{{if .Body.Error}}<p class="error" role="alert">{{.Body.Error}}</p>{{end}}
-<form method="post" class="stack pow-form">
-  <div class="field"><label>{{.T.f_name}} <input name="name" required maxlength="100" autocomplete="name" value="{{index .Body.Values "name"}}" aria-describedby="err-name"{{if index .Body.Errors "name"}} aria-invalid="true"{{end}}></label>
-    <p class="field-error" id="err-name"{{if not (index .Body.Errors "name")}} hidden{{end}}>{{.T.err_name}}</p></div>
-  <div class="field"><label>{{.T.f_email}} <input name="email" type="email" required maxlength="200" autocomplete="email" value="{{index .Body.Values "email"}}" aria-describedby="err-email"{{if index .Body.Errors "email"}} aria-invalid="true"{{end}}></label>
-    <p class="field-error" id="err-email"{{if not (index .Body.Errors "email")}} hidden{{end}}>{{.T.err_email}}</p></div>
-  <div class="field"><label>{{.T.f_message_req}} <textarea name="message" required minlength="2" maxlength="2000" rows="6" aria-describedby="err-message"{{if index .Body.Errors "message"}} aria-invalid="true"{{end}}>{{index .Body.Values "message"}}</textarea></label>
-    <p class="field-error" id="err-message"{{if not (index .Body.Errors "message")}} hidden{{end}}>{{.T.err_message}}</p></div>
-  {{template "pow" .}}
-  <button class="primary" type="submit">{{.T.f_send}}</button>
-</form>
-<p class="small"><a href="/{{.Lang}}/privacy">{{.T.privacy}}</a></p>
+<div class="hero page form">
+  <div class="floor" aria-hidden="true"></div>
+  <div class="hero-text">
+    <h1>{{if .Body.Contact}}{{.T.c_title}}{{else}}{{.T.contact_title}}{{end}}</h1>
+    <p class="bio">{{if .Body.Contact}}{{.T.c_intro}}{{else}}{{.T.contact_intro}}{{end}}</p>
+    {{with .Body.Contact}}<dl class="contact">
+      {{if .Mobile}}<dt>{{$.T.c_mobile}}</dt><dd><a href="tel:{{.Mobile}}">{{.Mobile}}</a></dd>{{end}}
+      {{if .Email}}<dt>{{$.T.f_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}
+      {{with .Work}}{{if .Phone}}<dt>{{$.T.c_work_phone}}</dt><dd><a href="tel:{{.Phone}}">{{.Phone}}</a></dd>{{end}}
+      {{if .Email}}<dt>{{$.T.c_work_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}{{end}}
+    </dl>{{end}}
+  </div>
+  <form method="post" class="stack pow-form panel">
+    {{if .Body.Error}}<p class="error" role="alert">{{.Body.Error}}</p>{{end}}
+    <div class="field"><label>{{.T.f_name}} <input name="name" required maxlength="100" autocomplete="name" value="{{index .Body.Values "name"}}" aria-describedby="err-name"{{if index .Body.Errors "name"}} aria-invalid="true"{{end}}></label>
+      <p class="field-error" id="err-name"{{if not (index .Body.Errors "name")}} hidden{{end}}>{{.T.err_name}}</p></div>
+    <div class="field"><label>{{.T.f_email}} <input name="email" type="email" required maxlength="200" autocomplete="email" value="{{index .Body.Values "email"}}" aria-describedby="err-email"{{if index .Body.Errors "email"}} aria-invalid="true"{{end}}></label>
+      <p class="field-error" id="err-email"{{if not (index .Body.Errors "email")}} hidden{{end}}>{{.T.err_email}}</p></div>
+    <div class="field"><label>{{.T.f_message_req}} <textarea name="message" required minlength="2" maxlength="2000" rows="6" aria-describedby="err-message"{{if index .Body.Errors "message"}} aria-invalid="true"{{end}}>{{index .Body.Values "message"}}</textarea></label>
+      <p class="field-error" id="err-message"{{if not (index .Body.Errors "message")}} hidden{{end}}>{{.T.err_message}}</p></div>
+    {{template "pow" .}}
+    <p class="send"><button class="primary" type="submit">{{.T.f_send}}</button> <a class="small" href="/{{.Lang}}/privacy">{{.T.privacy}}</a></p>
+  </form>
+</div>
 {{end}}

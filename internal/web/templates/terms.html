@@ -1,0 +1,18 @@
+{{define "title"}}{{.Body.Title.In .Lang}} · {{.Name}}{{end}}
+{{define "main"}}{{$l := .Lang}}
+<div class="hero page terms">
+  <div class="floor" aria-hidden="true"></div>
+  <div class="hero-text">
+    <h1>{{.Body.Title.In $l}}</h1>
+    {{if .Body.Again}}<p class="notice">{{.T.terms_again}}</p>{{end}}
+    <p class="bio">{{.Body.Intro.In $l}}</p>
+  </div>
+  {{if .Body.Read}}<div class="panel">{{else}}<form method="post" class="panel">{{end}}
+    <ol>{{range .Body.Points}}<li>{{.In $l}}</li>{{end}}</ol>
+    {{range .Body.Notes}}<p class="small">{{.In $l}}</p>{{end}}
+    {{if .Body.Read}}</div>{{else}}<input type="hidden" name="version" value="{{.Body.Version}}">
+    <p class="actions"><button class="primary" type="submit">{{.Body.Agree.In $l}}</button> <a class="button" href="/{{$l}}/?public">{{.T.terms_decline}}</a></p>
+    <p class="small"><a href="/{{$l}}/privacy">{{.T.privacy}}</a></p>
+  </form>{{end}}
+</div>
+{{end}}

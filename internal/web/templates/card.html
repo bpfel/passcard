@@ -1,21 +1,22 @@
 {{define "description"}}{{.Body.Name}} · {{.Body.Headline}}{{end}}
 {{define "main"}}{{with .Body}}
-<header class="card">
-  {{if .HasAvatar}}<img class="avatar" src="/avatar.svg" width="128" height="128" alt="{{$.T.avatar_alt}} {{.Name}}">{{end}}
-  <div>
-    <h1>{{.Name}}</h1>
-    {{if .Location}}<p class="location">{{.Location}}</p>{{end}}
+<header class="hero">
+  <div class="floor" aria-hidden="true"></div>
+  <div class="hero-text">
+    {{block "hero_name" $}}{{if .Body.Location}}<p class="eyebrow">{{.Body.Location}}</p>{{end}}
+    <h1>{{.Body.Name}}</h1>{{end}}
+    {{if .Bio}}<p class="bio">{{.Bio}}</p>{{end}}
+    {{block "actions" $}}<p class="actions"><a class="button primary" href="/{{$.Lang}}/request">{{$.T.request_access}}</a>{{range $.Extras}} <a class="button" href="{{.Href}}">{{.Title}}</a>{{end}}</p>{{end}}
   </div>
+  {{block "aside" $}}<div class="facts-card">{{template "facts" .}}</div>{{end}}
+  {{block "more" $}}{{end}}
 </header>
-{{if .Bio}}<p class="bio">{{.Bio}}</p>{{end}}
-{{if .Highlights}}
-<ol class="stations" aria-label="{{$.T.highlights}}">
-{{range .Highlights}}
+{{end}}{{end}}
+{{define "facts"}}{{if .Body.Highlights}}
+<ol class="stations" aria-label="{{.T.highlights}}">
+{{range .Body.Highlights}}
   <li><span class="what">{{.Title}}</span><span class="meta"><span class="org">{{.Org}}</span><span class="when">{{.Period}}</span></span></li>
 {{end}}
 </ol>
 {{end}}
-{{if .Spoken}}<ul class="spoken" aria-label="{{$.T.languages}}">{{range .Spoken}}<li>{{if .Flag}}{{flag .Flag .Name}}{{else}}{{.Name}}{{end}}{{if .Level}} <span class="level">{{.Level}}</span>{{end}}</li>{{end}}</ul>{{end}}
-{{block "contact_details" $}}{{end}}
-<p class="actions">{{block "actions" $}}<a class="button primary" href="/{{$.Lang}}/request">{{$.T.request_access}}</a>{{range $.Extras}} <a class="button" href="{{.Href}}">{{.Title}}</a>{{end}}{{end}}</p>
-{{end}}{{end}}
+{{if .Body.Spoken}}<ul class="spoken" aria-label="{{.T.languages}}">{{range .Body.Spoken}}<li>{{if .Flag}}{{flag .Flag .Name}}{{else}}{{.Name}}{{end}}{{if .Level}} <span class="level">{{.Level}}</span>{{end}}</li>{{end}}</ul>{{end}}{{end}}

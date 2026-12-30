@@ -164,7 +164,7 @@ func TestOwnerAppShell(t *testing.T) {
 	if !strings.Contains(m.Body.String(), `"scope":"/owner/"`) || !strings.Contains(m.Body.String(), "icon-512.png") {
 		t.Errorf("manifest: %s", m.Body)
 	}
-	if rec := do(t, h, "GET", "/owner/icon-192.png", nil); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+	if rec := do(t, h, "GET", "/static/icon-192.png", nil); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
 		t.Errorf("icon: %d", rec.Code)
 	}
 	sw := do(t, h, "GET", "/owner/sw.js", nil).Body.String()
