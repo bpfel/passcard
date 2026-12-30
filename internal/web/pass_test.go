@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func openPassLink(t *testing.T, h http.Handler, p *store.Pass, ua string) *http.
 // asHolder serves the site as seen from a device that holds a Pass.
 func asHolder(t *testing.T, s *Server) http.Handler {
 	t.Helper()
-	p, err := s.store.NewPass(context.Background(), "Test holder", store.KindManual, "", time.Time{})
+	p, err := s.store.NewPass(context.Background(), "Test holder", "Test AG", store.KindManual, "", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestPassGrantsFull(t *testing.T) {
 	s := newTestSite(t)
 	h := s.Handler()
 	ctx := context.Background()
-	p, err := s.store.NewPass(ctx, "Acme AG – Head of X", store.KindApplication, "", time.Time{})
+	p, err := s.store.NewPass(ctx, "Acme AG – Head of X", "", store.KindApplication, "", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestRevokeAndExpiryEndFull(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	s.store.SetClock(func() time.Time { return now })
-	p, _ := s.store.NewPass(ctx, "Revoke me", store.KindManual, "", now.Add(48*time.Hour))
+	p, _ := s.store.NewPass(ctx, "Revoke me", "", store.KindManual, "", now.Add(48*time.Hour))
 	c := openPassLink(t, h, p, "ua")
 	if !strings.Contains(do(t, h, "GET", "/en/cv", nil, withCookie(c)).Body.String(), "FULL-ONLY") {
 		t.Fatal("valid pass should show Full")
@@ -206,12 +207,13 @@ func TestOwnerPassPages(t *testing.T) {
 	s := newTestSite(t)
 	h := s.Handler()
 	auth := signedIn(t, s)
-	rec := do(t, h, "POST", "/owner/passes", url.Values{"label": {"Jane Recruiter"}, "kind": {"application"}, "expires": {"never"}}, auth)
+	rec := do(t, h, "POST", "/owner/passes", url.Values{"label": {"Jane Recruiter"}, "company": {"Hire & Co"}, "kind": {"application"}, "expires": {"never"}}, auth)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("create: %d %s", rec.Code, rec.Body)
 	}
+	id, _ := strconv.ParseInt(strings.TrimPrefix(rec.Header().Get("Location"), "/owner/passes/"), 10, 64)
 	detail := do(t, h, "GET", rec.Header().Get("Location"), nil, auth).Body.String()
-	for _, want := range []string{"Jane Recruiter", "https://card.example.org/p/", "<svg", "Revoke this Pass"} {
+	for _, want := range []string{"Jane Recruiter", `value="Hire &amp; Co"`, "https://card.example.org/p/", "<svg", "Revoke this Pass"} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("pass page lacks %q", want)
 		}
@@ -224,6 +226,22 @@ func TestOwnerPassPages(t *testing.T) {
 	}
 	if rec := do(t, h, "POST", "/owner/passes/1", url.Values{"label": {"Jane Recruiter"}, "expires": {"keep"}, "next": {"https://evil.example"}}, auth); rec.Header().Get("Location") == "https://evil.example" {
 		t.Error("open redirect via next")
+	}
+	// The company has its own field; a form without it leaves it and the note alone.
+	for _, c := range []struct {
+		form          url.Values
+		company, note string
+	}{
+		{url.Values{"company": {" Acme AG "}, "note": {"met in Bern"}}, "Acme AG", "met in Bern"},
+		{url.Values{}, "Acme AG", "met in Bern"},
+		{url.Values{"company": {""}, "note": {""}}, "", ""},
+	} {
+		c.form.Set("label", "Jane")
+		c.form.Set("expires", "keep")
+		do(t, h, "POST", rec.Header().Get("Location"), c.form, auth)
+		if p, _ := s.store.Pass(context.Background(), id); p.Company != c.company || p.Note != c.note {
+			t.Errorf("after %v: company %q, note %q", c.form, p.Company, p.Note)
+		}
 	}
 	// Owner pages about Passes need the Owner.
 	if rec := do(t, h, "GET", "/owner/passes", nil); rec.Code != http.StatusSeeOther {

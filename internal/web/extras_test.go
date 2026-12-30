@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -49,16 +48,15 @@ func TestExtraNeedsPass(t *testing.T) {
 	}
 }
 
-// An extra may greet the visitor by the label of the Pass.
+// An extra may greet the visitor by the label and the company of the Pass.
 func TestExtraVisitor(t *testing.T) {
 	s := newTestSite(t)
-	if rec := get(t, s.Handler(), "/en/x/hello/visitor"); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"label":""}` {
+	if rec := get(t, s.Handler(), "/en/x/hello/visitor"); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"label":"","company":""}` {
 		t.Errorf("without a Pass: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := get(t, asHolder(t, s), "/en/x/hello/visitor")
-	var v struct{ Label string }
-	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil || v.Label == "" {
-		t.Errorf("with a Pass: %v %s", err, rec.Body.String())
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"label":"Test holder","company":"Test AG"}` {
+		t.Errorf("with a Pass: %s", got)
 	}
 	if c := rec.Header().Get("Cache-Control"); c != "private, no-store" {
 		t.Errorf("Cache-Control %q", c)
@@ -111,7 +109,7 @@ func TestExtraEvents(t *testing.T) {
 	s := newTestSite(t)
 	h := s.Handler()
 	ctx := context.Background()
-	p, _ := s.store.NewPass(ctx, "Player", store.KindManual, "", time.Time{})
+	p, _ := s.store.NewPass(ctx, "Player", "", store.KindManual, "", time.Time{})
 	c := openPassLink(t, h, p, testUA)
 	holder := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { r.AddCookie(c); h.ServeHTTP(w, r) })
 	const own = "https://card.example.org"

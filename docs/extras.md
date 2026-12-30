@@ -71,12 +71,13 @@ automatically.
 
 ## Who is looking
 
-An extra can greet the visitor by the label of their Pass:
+An extra can greet the visitor by the label or the company of their Pass:
 
 ```js
-const { label } = await (await fetch("visitor")).json();   // "" without a Pass or label
+const { label, company } = await (await fetch("visitor")).json();   // both "" without a Pass
 ```
 
-It is the label you gave the Pass in the Owner app, which the visitor also sees
-on the Card. A Pass from an access request is called "Name, Company". Set it
-with `textContent`, never as HTML.
+The label is the one you gave the Pass in the Owner app, which the visitor also
+sees on the Card. The company has its own field there and is empty unless you
+fill it in. A Pass from an access request is labelled "Name, Company", and its
+company is what the visitor typed. Set both with `textContent`, never as HTML.

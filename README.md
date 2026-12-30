@@ -66,7 +66,7 @@ There are no passwords. On first start the server writes a one-time **setup code
 
 ## Passes
 
-- Create Passes in the Owner app: manual, *in person* (expires 30 days after creation), or *application* (never expires; revoke by hand). The Pass page shows the link and QR, its devices and its log.
+- Create Passes in the Owner app: manual, *in person* (expires 30 days after creation), or *application* (never expires; revoke by hand). The Pass page shows the link and QR, its devices and its log. A Pass can also name a company, which [extras](docs/extras.md#who-is-looking) can show.
 - **Offline Passes**: the app keeps 5 unlabelled Passes ready. A Contact Card with *Include Pass* uses the first one. A pooled Pass leaves the pool on first use and then lasts 30 days; label it afterwards.
 - Opening a Pass link sets a device cookie (HttpOnly, Secure, SameSite=Lax). Full is checked on every request, so revoking or expiry takes effect immediately.
 - Pass tokens are stored so the Owner can show the QR again. Protect the data volume like any other secret.

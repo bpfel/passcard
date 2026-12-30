@@ -69,7 +69,7 @@ func TestApplicationReturnAlert(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	s.store.SetClock(func() time.Time { return now })
-	p, _ := s.store.NewPass(ctx, "Acme AG", store.KindApplication, "", time.Time{})
+	p, _ := s.store.NewPass(ctx, "Acme AG", "", store.KindApplication, "", time.Time{})
 	c := openPassLink(t, h, p, testUA)
 	do(t, h, "GET", "/en/cv", nil, withCookie(c))
 	now = now.Add(2 * time.Hour)
@@ -95,7 +95,7 @@ func TestForwardedPassAlert(t *testing.T) {
 	s := newTestSite(t)
 	s.push.Test = true
 	h := s.Handler()
-	p, _ := s.store.NewPass(context.Background(), "Bob", store.KindManual, "", time.Time{})
+	p, _ := s.store.NewPass(context.Background(), "Bob", "", store.KindManual, "", time.Time{})
 	for i := 0; i < 5; i++ {
 		openPassLink(t, h, p, testUA)
 	}
@@ -114,8 +114,8 @@ func TestPassLogRetention(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	s.store.SetClock(func() time.Time { return now })
-	gone, _ := s.store.NewPass(ctx, "old", store.KindManual, "", time.Time{})
-	kept, _ := s.store.NewPass(ctx, "live", store.KindManual, "", time.Time{})
+	gone, _ := s.store.NewPass(ctx, "old", "", store.KindManual, "", time.Time{})
+	kept, _ := s.store.NewPass(ctx, "live", "", store.KindManual, "", time.Time{})
 	openPassLink(t, h, gone, testUA)
 	openPassLink(t, h, kept, testUA)
 	_ = s.store.RevokePass(ctx, gone.ID)

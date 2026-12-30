@@ -117,4 +117,7 @@ var migrations = []string{
 		place TEXT NOT NULL DEFAULT ''
 	);
 	CREATE INDEX agreements_pass ON agreements(pass_id, at);`,
+	// 7: the company of a Pass, apart from its label
+	`ALTER TABLE passes ADD COLUMN company TEXT NOT NULL DEFAULT '';
+	UPDATE passes SET company = coalesce((SELECT trim(r.company) FROM requests r WHERE r.pass_id = passes.id), '');`,
 }

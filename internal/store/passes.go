@@ -42,6 +42,7 @@ type Pass struct {
 	ID          int64
 	Token       string // kept so the Owner can show the link and QR again
 	Label       string
+	Company     string // optional; extras may show it to the visitor
 	Kind        string
 	Note        string
 	CreatedAt   time.Time
@@ -79,14 +80,14 @@ func (p *Pass) DisplayLabel() string {
 	return "Unlabelled Pass #" + strconv.FormatInt(p.ID, 10)
 }
 
-const passCols = `p.id, p.token, p.label, p.kind, p.note, p.created_at, p.expires_at, p.revoked_at, p.first_used_at, p.last_used_at,
+const passCols = `p.id, p.token, p.label, p.company, p.kind, p.note, p.created_at, p.expires_at, p.revoked_at, p.first_used_at, p.last_used_at,
 	(SELECT count(*) FROM devices d WHERE d.pass_id = p.id)`
 
 func scanPass(row interface{ Scan(...any) error }) (*Pass, error) {
 	var p Pass
 	var created int64
 	var exp, rev, first, last sql.NullInt64
-	if err := row.Scan(&p.ID, &p.Token, &p.Label, &p.Kind, &p.Note, &created, &exp, &rev, &first, &last, &p.Devices); err != nil {
+	if err := row.Scan(&p.ID, &p.Token, &p.Label, &p.Company, &p.Kind, &p.Note, &created, &exp, &rev, &first, &last, &p.Devices); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -98,14 +99,14 @@ func scanPass(row interface{ Scan(...any) error }) (*Pass, error) {
 }
 
 // NewPass issues a Pass. A zero expiry means it never expires.
-func (s *Store) NewPass(ctx context.Context, label, kind, note string, expires time.Time) (*Pass, error) {
+func (s *Store) NewPass(ctx context.Context, label, company, kind, note string, expires time.Time) (*Pass, error) {
 	tok := Token(18)
 	var exp any
 	if !expires.IsZero() {
 		exp = unix(expires)
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO passes (token, label, kind, note, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		tok, strings.TrimSpace(label), kind, strings.TrimSpace(note), unix(s.now()), exp)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO passes (token, label, company, kind, note, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		tok, strings.TrimSpace(label), strings.TrimSpace(company), kind, strings.TrimSpace(note), unix(s.now()), exp)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +161,7 @@ func (s *Store) FillPool(ctx context.Context) ([]*Pass, error) {
 		return nil, err
 	}
 	for len(pool) < PoolSize {
-		p, err := s.NewPass(ctx, "", KindPool, "", time.Time{})
+		p, err := s.NewPass(ctx, "", "", KindPool, "", time.Time{})
 		if err != nil {
 			return nil, err
 		}
@@ -175,16 +176,16 @@ func (s *Store) RevokePool(ctx context.Context) error {
 	return err
 }
 
-// UpdatePass changes label, note and expiry. Labelling a pooled Pass takes
+// UpdatePass changes label, company, note and expiry. Labelling a pooled Pass takes
 // it out of the pool as an in-person Pass.
-func (s *Store) UpdatePass(ctx context.Context, id int64, label, note string, expires time.Time) error {
+func (s *Store) UpdatePass(ctx context.Context, id int64, label, company, note string, expires time.Time) error {
 	var exp any
 	if !expires.IsZero() {
 		exp = unix(expires)
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE passes SET label = ?, note = ?, expires_at = ?,
+	res, err := s.db.ExecContext(ctx, `UPDATE passes SET label = ?, company = ?, note = ?, expires_at = ?,
 		kind = CASE WHEN kind = ? AND ? != '' THEN ? ELSE kind END WHERE id = ?`,
-		strings.TrimSpace(label), strings.TrimSpace(note), exp, KindPool, strings.TrimSpace(label), KindInPerson, id)
+		strings.TrimSpace(label), strings.TrimSpace(company), strings.TrimSpace(note), exp, KindPool, strings.TrimSpace(label), KindInPerson, id)
 	if err != nil {
 		return err
 	}

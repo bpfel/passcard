@@ -121,7 +121,7 @@ func (s *Store) ApproveRequest(ctx context.Context, id int64) (*Request, *Pass, 
 	if r.Company != "" {
 		label += ", " + r.Company
 	}
-	p, err := s.NewPass(ctx, label, KindRequest, "Access Request: "+r.Reason, time.Time{})
+	p, err := s.NewPass(ctx, label, r.Company, KindRequest, "Access Request: "+r.Reason, time.Time{})
 	if err != nil {
 		return nil, nil, err
 	}

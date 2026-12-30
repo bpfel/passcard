@@ -26,7 +26,7 @@ func TestTermsComeFirst(t *testing.T) {
 	h, ctx := s.Handler(), context.Background()
 	now := time.Now()
 	s.store.SetClock(func() time.Time { return now })
-	p, _ := s.store.NewPass(ctx, "Acme AG", store.KindApplication, "", time.Time{})
+	p, _ := s.store.NewPass(ctx, "Acme AG", "", store.KindApplication, "", time.Time{})
 	link := "/p/" + p.Token
 	origin := func(o string) func(*http.Request) { return func(r *http.Request) { r.Header.Set("Origin", o) } }
 	browser := func(r *http.Request) { r.Header.Set("User-Agent", testUA) }

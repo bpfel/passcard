@@ -1,6 +1,7 @@
 {{define "main"}}
 <form method="post" action="/owner/passes" class="stack">
   <label>Who is it for? <input name="label" required maxlength="120" placeholder="{{if eq .Body.Kind "application"}}Acme AG – Head of X, Dec 2026{{else}}Name, company{{end}}" autofocus></label>
+  <label>Company <span class="small">optional; extras may show it to the visitor</span> <input name="company" maxlength="120" placeholder="Acme AG"></label>
   <label>Kind
     <select name="kind">
       <option value="manual"{{if eq .Body.Kind "manual"}} selected{{end}}>Manual</option>

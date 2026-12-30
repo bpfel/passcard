@@ -119,13 +119,15 @@ func (s *Server) extra(lang string, x content.Extra, files fs.FS) http.HandlerFu
 }
 
 // extraVisitor tells an extra whose Pass is looking at it: the label the
-// visitor also sees on the Card. Empty without a Pass or a label.
+// visitor also sees on the Card, and the company. Empty without a Pass, or if
+// the Owner left them empty.
 func (s *Server) extraVisitor(w http.ResponseWriter, r *http.Request) {
 	v := struct {
-		Label string `json:"label"`
+		Label   string `json:"label"`
+		Company string `json:"company"`
 	}{}
 	if h := s.holder(r); h != nil {
-		v.Label = strings.TrimSpace(h.Pass.Label)
+		v.Label, v.Company = h.Pass.Label, h.Pass.Company
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "private, no-store")
