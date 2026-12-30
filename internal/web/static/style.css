@@ -96,6 +96,8 @@ p { margin: 0 0 1rem; }
 .portrait { max-width: 100%; height: auto; border: 1px solid var(--accent); box-shadow: 0 0 5rem var(--glow); }
 .portrait.avatar { width: min(13rem, 52vw); border-radius: 14px; order: -1; }
 .portrait.photo { width: 100%; border-radius: 6px; order: -1; }
+.facts-card { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); padding: .8rem 1.5rem 1.4rem; }
+.facts-card .stations li:first-child { border-top: 0; }
 .floor { position: absolute; inset: auto calc(50% - 50vw) 0; height: 24%; overflow: hidden; perspective: 22rem; perspective-origin: 50% 0;
   background: radial-gradient(60% 90% at 60% 0, var(--glow), transparent); -webkit-mask: linear-gradient(transparent, #000 35%, #000 55%, transparent); mask: linear-gradient(transparent, #000 35%, #000 55%, transparent); }
 .floor::before { content: ""; position: absolute; inset: 0 -120% -160%; transform: rotateX(74deg); transform-origin: 50% 0;
@@ -103,6 +105,7 @@ p { margin: 0 0 1rem; }
 @media (min-width: 56rem) {
   .hero { grid-template-columns: 1fr auto; padding-bottom: 5rem; }
   .portrait.avatar, .portrait.photo { order: 0; }
+  .hero:has(.facts-card) { grid-template-columns: 1.35fr minmax(20rem, 1fr); }
   .portrait.avatar { width: clamp(16rem, 26vw, 22rem); }
   .hero:has(.photo) { grid-template-columns: 1fr 1.15fr; }
   .hero h1.nick { font-size: clamp(7rem, 13.4vw, 11.6rem); }
@@ -129,7 +132,8 @@ p { margin: 0 0 1rem; }
 @media (min-width: 48rem) { .doors { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); } }
 
 .about { display: grid; gap: 0 3.5rem; margin-top: 1.5rem; }
-.about h2 { margin-top: 2rem; }
+.about > section { margin-top: 2rem; }
+.about h2 { margin-top: 0; }
 @media (min-width: 48rem) { .about { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); } }
 
 .stations, .entries, .spoken-list { list-style: none; padding: 0; margin: 0; }
@@ -142,6 +146,7 @@ p { margin: 0 0 1rem; }
 .stations .meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
 .stations .when { font-size: .9rem; }
 .spoken { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.stations + .spoken { margin-top: 1.1rem; }
 .spoken li { display: inline-flex; align-items: center; gap: .45rem; }
 .flag { border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 2rem 0 0; }

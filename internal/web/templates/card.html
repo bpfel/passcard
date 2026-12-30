@@ -8,22 +8,15 @@
     {{if .Bio}}<p class="bio">{{.Bio}}</p>{{end}}
     {{block "actions" $}}<p class="actions"><a class="button primary" href="/{{$.Lang}}/request">{{$.T.request_access}}</a>{{range $.Extras}} <a class="button" href="{{.Href}}">{{.Title}}</a>{{end}}</p>{{end}}
   </div>
-  {{block "portrait" $}}{{if .HasAvatar}}<img class="portrait avatar" src="/avatar.svg" width="320" height="320" alt="{{.T.avatar_alt}} {{.Body.Name}}">{{end}}{{end}}
+  {{block "aside" $}}<div class="facts-card">{{template "facts" .}}</div>{{end}}
 </header>
-{{block "doors" $}}{{end}}
-<div class="about">
-{{block "contact_details" $}}{{end}}
-{{if .Highlights}}
-<section>
-<h2>{{$.T.highlights}}</h2>
-<ol class="stations">
-{{range .Highlights}}
+{{block "more" $}}{{end}}
+{{end}}{{end}}
+{{define "facts"}}{{if .Body.Highlights}}
+<ol class="stations" aria-label="{{.T.highlights}}">
+{{range .Body.Highlights}}
   <li><span class="what">{{.Title}}</span><span class="meta"><span class="org">{{.Org}}</span><span class="when">{{.Period}}</span></span></li>
 {{end}}
 </ol>
-</section>
 {{end}}
-{{if .Spoken}}<section><h2>{{$.T.languages}}</h2>
-<ul class="spoken">{{range .Spoken}}<li>{{if .Flag}}{{flag .Flag .Name}}{{else}}{{.Name}}{{end}}{{if .Level}} <span class="level">{{.Level}}</span>{{end}}</li>{{end}}</ul></section>{{end}}
-</div>
-{{end}}{{end}}
+{{if .Body.Spoken}}<ul class="spoken" aria-label="{{.T.languages}}">{{range .Body.Spoken}}<li>{{if .Flag}}{{flag .Flag .Name}}{{else}}{{.Name}}{{end}}{{if .Level}} <span class="level">{{.Level}}</span>{{end}}</li>{{end}}</ul>{{end}}{{end}}

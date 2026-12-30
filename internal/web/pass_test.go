@@ -231,8 +231,8 @@ func TestPhoto(t *testing.T) {
 	if rec := get(t, h, "/photo"); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "-photo") {
 		t.Errorf("photo without a Pass: %d", rec.Code)
 	}
-	if strings.Contains(get(t, h, "/en/").Body.String(), "/photo") {
-		t.Error("public card mentions the photo")
+	if card := get(t, h, "/en/").Body.String(); strings.Contains(card, "/photo") || strings.Contains(card, "<img") {
+		t.Error("public card shows or mentions a picture")
 	}
 	rec := get(t, holder, "/photo")
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" || !strings.Contains(rec.Header().Get("Cache-Control"), "private") {
