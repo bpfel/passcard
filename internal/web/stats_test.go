@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -103,7 +104,7 @@ func TestForwardedPassAlert(t *testing.T) {
 	for _, m := range s.push.Sent {
 		titles = append(titles, m.Title)
 	}
-	if strings.Join(titles, "|") != "Pass opened|Pass on a 4th device" {
+	if strings.Join(titles, "|") != "Pass opened|Pass on a new device|Pass on a new device|Pass on a 4th device|Pass on a new device" {
 		t.Errorf("pushes: %v", titles)
 	}
 }
@@ -137,5 +138,24 @@ func TestPassLogRetention(t *testing.T) {
 	}
 	if _, err := s.store.Pass(ctx, gone.ID); err != nil {
 		t.Error("the Pass record itself should stay")
+	}
+}
+
+// Every way into the Owner app is announced to the devices that have
+// notifications on, recovery before it signs them out.
+func TestOwnerAlerts(t *testing.T) {
+	s := newTestSite(t)
+	s.push.Test = true
+	h := s.Handler()
+	codes, err := s.store.NewRecoveryCodes(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if do(t, h, "POST", "/owner/recover", url.Values{"code": {"wrong"}}); len(s.push.Sent) != 0 {
+		t.Fatalf("a wrong code was announced: %+v", s.push.Sent)
+	}
+	do(t, h, "POST", "/owner/recover", url.Values{"code": {codes[0]}})
+	if len(s.push.Sent) != 1 || s.push.Sent[0].Title != "Recovery code used" {
+		t.Fatalf("pushes: %+v", s.push.Sent)
 	}
 }

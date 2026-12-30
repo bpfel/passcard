@@ -228,6 +228,9 @@ func (s *Server) ownerRecoverPost(w http.ResponseWriter, r *http.Request) {
 		s.renderOwner(w, r, http.StatusForbidden, "owner_recover", "Recover", map[string]bool{}, "That recovery code is not valid or was already used.")
 		return
 	}
+	if s.notify != nil { // before the devices are forgotten
+		s.notify.RecoveryUsed(r.Context(), s.where(r))
+	}
 	// Whoever lost a device might have lost it to someone: sign everything out.
 	if err := s.store.EndAllOwnerSessions(r.Context()); err != nil {
 		s.fail(w, err)
@@ -393,6 +396,9 @@ func (s *Server) apiLoginFinish(w http.ResponseWriter, r *http.Request) {
 		s.failJSON(w, err)
 		return
 	}
+	if s.notify != nil {
+		s.notify.OwnerSignedIn(r.Context(), s.where(r))
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"next": "/owner/"})
 }
 
@@ -465,6 +471,9 @@ func (s *Server) apiRegisterFinish(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.AddOwnerCredential(r.Context(), name, cred); err != nil {
 		s.failJSON(w, err)
 		return
+	}
+	if s.notify != nil {
+		s.notify.PasskeyAdded(r.Context(), s.where(r))
 	}
 	session := s.cookie(r, ownerCookie)
 	if !wasOwner {

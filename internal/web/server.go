@@ -70,10 +70,13 @@ type Server struct {
 
 // notifier tells the Owner about events (push, mail).
 type notifier interface {
-	PassOpened(ctx context.Context, v *store.Visit)
+	PassOpened(ctx context.Context, v *store.Visit, where string)
 	PassReturned(ctx context.Context, p *store.Pass)
 	RequestVerified(ctx context.Context, r *store.Request)
 	MessageReceived(ctx context.Context, m *store.Message)
+	OwnerSignedIn(ctx context.Context, where string)
+	PasskeyAdded(ctx context.Context, where string)
+	RecoveryUsed(ctx context.Context, where string)
 }
 
 // public and owner page templates, each parsed with its layout.

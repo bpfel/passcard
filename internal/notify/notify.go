@@ -114,17 +114,35 @@ const ForwardAlertDevices = 4
 // new visit is worth a notification.
 const ReturnGap = 12 * time.Hour
 
-// PassOpened notifies on first use and when a Pass shows up on a 4th device.
-func (n *Notifier) PassOpened(ctx context.Context, v *store.Visit) {
+// PassOpened notifies whenever a Pass is opened on a new device. where says
+// which one, such as "Safari on iPhone, Zürich".
+func (n *Notifier) PassOpened(ctx context.Context, v *store.Visit, where string) {
 	url := fmt.Sprintf("/owner/passes/%d", v.Pass.ID)
 	switch {
 	case v.FirstUse:
-		n.Push(ctx, Payload{Title: "Pass opened", Body: v.Pass.DisplayLabel() + " opened their Pass.", URL: url})
+		n.Push(ctx, Payload{Title: "Pass opened", Body: v.Pass.DisplayLabel() + " opened their Pass: " + where + ".", URL: url})
 	case v.NewDevice == ForwardAlertDevices:
-		n.Push(ctx, Payload{Title: "Pass on a 4th device", Body: v.Pass.DisplayLabel() + "'s Pass was forwarded, perhaps to colleagues.", URL: url})
+		n.Push(ctx, Payload{Title: "Pass on a 4th device", Body: v.Pass.DisplayLabel() + "'s Pass was forwarded, perhaps to colleagues: " + where + ".", URL: url})
 	case v.Pass.Kind == store.KindApplication && !v.PrevUsed.IsZero() && v.Pass.LastUsedAt.Sub(v.PrevUsed) >= ReturnGap:
 		n.PassReturned(ctx, v.Pass)
+	default:
+		n.Push(ctx, Payload{Title: "Pass on a new device", Body: fmt.Sprintf("%s, device %d: %s.", v.Pass.DisplayLabel(), v.NewDevice, where), URL: url})
 	}
+}
+
+// OwnerSignedIn tells the Owner's devices that someone signed in to the Owner app.
+func (n *Notifier) OwnerSignedIn(ctx context.Context, where string) {
+	n.Push(ctx, Payload{Title: "Sign-in to the Owner app", Body: where + ". Not you? Remove the passkey.", URL: "/owner/passkeys"})
+}
+
+// PasskeyAdded tells the Owner's devices about a new way in.
+func (n *Notifier) PasskeyAdded(ctx context.Context, where string) {
+	n.Push(ctx, Payload{Title: "New passkey", Body: where + ". Not you? Remove it.", URL: "/owner/passkeys"})
+}
+
+// RecoveryUsed is the last notification before recovery signs every device out.
+func (n *Notifier) RecoveryUsed(ctx context.Context, where string) {
+	n.Push(ctx, Payload{Title: "Recovery code used", Body: where + ". Every device is signed out.", URL: "/owner/"})
 }
 
 // PassReturned tells the Owner an application Pass is being looked at again.
@@ -144,8 +162,8 @@ func (n *Notifier) RequestVerified(ctx context.Context, r *store.Request) {
 // MessageReceived tells the Owner about a new Message.
 func (n *Notifier) MessageReceived(ctx context.Context, m *store.Message) {
 	body := m.Body
-	if len(body) > 120 {
-		body = body[:120] + "…"
+	if r := []rune(body); len(r) > 120 { // whole characters, not bytes
+		body = string(r[:120]) + "…"
 	}
 	n.Push(ctx, Payload{Title: "Message from " + m.Name, Body: body, URL: "/owner/inbox"})
 }
