@@ -26,11 +26,10 @@ The example is in [`example/content/extras/hello`](../example/content/extras/hel
 ## Your own interactive CV
 
 With `cv: true`, an extra becomes the interactive CV: it gets the first tile
-on a Pass holder's Card instead of a button. The built-in CV page stays beside it, at
-`/{lang}/cv`, so link to it from your extra (`../../cv`). Only one extra can be the CV, and it cannot be public.
+on a Pass holder's Card instead of a button. The classic CV stays beside it: link to
+the PDF with `<a href="../../cv.pdf" download>`, or to `../../cv`, the page there is without a PDF. Only one extra can be the CV, and it cannot be public.
 
-Downloads don't work from inside an extra. Link to the Card or the built-in CV
-page for the PDF.
+Downloads only work from inside the interactive CV. From other extras, link to the Card.
 
 ## Addresses
 

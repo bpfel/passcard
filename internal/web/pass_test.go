@@ -67,9 +67,12 @@ func TestPassGrantsFull(t *testing.T) {
 	}
 	c := openPassLink(t, h, p, "Mozilla/5.0 (Linux; Android 15) Chrome/140")
 	for path, want := range map[string][]string{
-		"/en/":   {"Full view for", "Acme AG – Head of X", `href="/en/contact.vcf"`, `href="/en/cv">Classic CV<`},
-		"/de/cv": {"FULL-ONLY-DETAIL: modellbasierte", "Lebenslauf herunterladen"},
+		"/en/":   {"Full view for", "Acme AG – Head of X", `href="/en/contact.vcf"`, `href="/en/cv.pdf" download>Classic CV<svg class="get"`},
+		"/de/cv": {"FULL-ONLY-DETAIL: modellbasierte"},
 	} {
+		if path == "/de/cv" { // without a PDF, the CV is a page
+			delete(s.profile.CVPDFBytes, "de")
+		}
 		rec := do(t, h, "GET", path, nil, withCookie(c))
 		body := rec.Body.String()
 		for _, w := range want {
@@ -144,6 +147,7 @@ func TestNoPassNoFull(t *testing.T) {
 
 func TestRevokeAndExpiryEndFull(t *testing.T) {
 	s := newTestSite(t)
+	s.profile.CVPDFBytes = nil // the CV as a page
 	h := s.Handler()
 	ctx := context.Background()
 	now := time.Now()
@@ -264,7 +268,14 @@ func TestCVPDFPerLanguage(t *testing.T) {
 			t.Errorf("%s: %q %v", lang, rec.Body, rec.Header())
 		}
 	}
+	// With a PDF there is no page: old links to it lead to the download.
+	if rec := get(t, h, "/de/cv"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/de/cv.pdf" {
+		t.Errorf("page beside the PDF: %d %v", rec.Code, rec.Header())
+	}
 	s.profile.CVPDFBytes = nil
+	if body := get(t, h, "/en/").Body.String(); !strings.Contains(body, `href="/en/cv">`) || get(t, h, "/en/cv").Code != http.StatusOK {
+		t.Error("without a PDF, the CV should be a page")
+	}
 	if strings.Contains(get(t, h, "/en/").Body.String(), "cv.pdf") || get(t, h, "/en/cv.pdf").Code != http.StatusNotFound {
 		t.Error("offers a PDF that is not there")
 	}

@@ -85,7 +85,7 @@ func TestExtraCSP(t *testing.T) {
 			t.Errorf("CSP lacks %q: %s", want, csp)
 		}
 	}
-	for _, bad := range []string{"'self'", "unsafe", "allow-popups", "allow-forms"} {
+	for _, bad := range []string{"'self'", "unsafe", "allow-popups", "allow-forms", "allow-downloads"} {
 		if strings.Contains(csp, bad) {
 			t.Errorf("CSP has %q: %s", bad, csp)
 		}
@@ -144,7 +144,7 @@ func TestExtraEvents(t *testing.T) {
 func TestExtraAsCV(t *testing.T) {
 	s := newTestSite(t)
 	h, holder := s.Handler(), asHolder(t, s)
-	const own, builtin = `href="/en/x/hello/"`, `href="/en/cv"`
+	const own, builtin = `href="/en/x/hello/"`, `href="/en/cv.pdf" download`
 	card := get(t, holder, "/en/").Body.String()
 	_, tiles, _ := strings.Cut(card, `class="doors"`)
 	tiles, last, _ := strings.Cut(tiles, "</ul>")
@@ -162,7 +162,7 @@ func TestExtraAsCV(t *testing.T) {
 	if strings.Contains(get(t, h, "/en/").Body.String(), own) {
 		t.Error("public card links to the CV extra")
 	}
-	if get(t, holder, "/en/cv").Code != http.StatusOK {
-		t.Error("the built-in CV should stay at its address")
+	if csp := s.extraCSP("en", s.profile.Extras[0]); !strings.HasSuffix(csp, " allow-downloads") {
+		t.Errorf("the CV extra cannot offer the PDF: %s", csp)
 	}
 }

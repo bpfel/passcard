@@ -59,7 +59,7 @@ func TestTermsComeFirst(t *testing.T) {
 	}
 	c := rec.Result().Cookies()[0]
 	full := func() bool {
-		return strings.Contains(do(t, h, "GET", "/en/cv", nil, withCookie(c)).Body.String(), "FULL-ONLY")
+		return do(t, h, "GET", "/en/cv.pdf", nil, withCookie(c)).Code == http.StatusOK
 	}
 	if !full() {
 		t.Error("no Full after agreeing")
