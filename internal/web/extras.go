@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"io"
 	"io/fs"
 	"net/http"
@@ -65,6 +66,7 @@ func (s *Server) extraRoutes(mux *http.ServeMux) error {
 		for _, lang := range s.profile.Languages {
 			mux.HandleFunc("GET "+extraPath(lang, x.ID)+"{file...}", s.extra(lang, x, root.FS()))
 			mux.HandleFunc("POST "+extraPath(lang, x.ID)+"event", s.extraEvent(x))
+			mux.HandleFunc("GET "+extraPath(lang, x.ID)+"visitor", s.extraVisitor)
 		}
 	}
 	return nil
@@ -114,6 +116,21 @@ func (s *Server) extra(lang string, x content.Extra, files fs.FS) http.HandlerFu
 			serve(w, r)
 		})(w, r)
 	}
+}
+
+// extraVisitor tells an extra whose Pass is looking at it: the label the
+// visitor also sees on the Card. Empty without a Pass or a label.
+func (s *Server) extraVisitor(w http.ResponseWriter, r *http.Request) {
+	v := struct {
+		Label string `json:"label"`
+	}{}
+	if h := s.holder(r); h != nil {
+		v.Label = strings.TrimSpace(h.Pass.Label)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Vary", "Cookie")
+	_ = json.NewEncoder(w).Encode(v)
 }
 
 var extraEventName = regexp.MustCompile(`^[a-z0-9][a-z0-9:_-]{0,59}$`)

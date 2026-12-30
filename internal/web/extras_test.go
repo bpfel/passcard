@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -45,6 +46,22 @@ func TestExtraNeedsPass(t *testing.T) {
 		if rec := get(t, holder, "/en/x/hello/"+f); strings.Contains(rec.Body.String(), "Jane Doe\n") || rec.Code == 200 {
 			t.Errorf("%q: %d", f, rec.Code)
 		}
+	}
+}
+
+// An extra may greet the visitor by the label of the Pass.
+func TestExtraVisitor(t *testing.T) {
+	s := newTestSite(t)
+	if rec := get(t, s.Handler(), "/en/x/hello/visitor"); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"label":""}` {
+		t.Errorf("without a Pass: %d %s", rec.Code, rec.Body.String())
+	}
+	rec := get(t, asHolder(t, s), "/en/x/hello/visitor")
+	var v struct{ Label string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil || v.Label == "" {
+		t.Errorf("with a Pass: %v %s", err, rec.Body.String())
+	}
+	if c := rec.Header().Get("Cache-Control"); c != "private, no-store" {
+		t.Errorf("Cache-Control %q", c)
 	}
 }
 
