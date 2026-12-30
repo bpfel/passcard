@@ -125,6 +125,7 @@ main:has(.hero) { padding-top: 0; }
 .doors path.head { stroke: #0e4a5a; stroke-width: 9; }
 @media (min-width: 48rem) {
   .doors { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem; }
+  .doors:has(li + li) { grid-template-columns: 2fr 1fr; } /* the interactive CV leads */
   .doors li { flex-direction: column; align-items: stretch; }
   .doors img, .doors svg, .doors .blank { width: 100%; height: 8.5rem; }
 }
