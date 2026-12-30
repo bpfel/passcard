@@ -139,10 +139,12 @@ type ownerData struct {
 	Notice   string
 	Body     any
 	SignedIn bool
+	Section  string // part of the app: "", "share", "inbox"…
 }
 
 func (s *Server) renderOwner(w http.ResponseWriter, r *http.Request, status int, page, title string, body any, msg ...string) {
 	d := ownerData{Name: s.profile.Owner.Name, Title: title, Body: body, SignedIn: s.isOwner(r)}
+	d.Section, _, _ = strings.Cut(strings.TrimPrefix(r.URL.Path, "/owner/"), "/")
 	if len(msg) > 0 {
 		d.Error = msg[0]
 	}

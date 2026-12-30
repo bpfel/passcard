@@ -44,6 +44,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -51,12 +52,14 @@ body {
   color: var(--fg);
   font: 1.0625rem/1.6 var(--sans);
 }
-main, footer {
-  max-width: 38rem;
+main, footer, .top, .owner-nav {
+  max-width: var(--width, 38rem);
   margin: 0 auto;
   padding: 0 1.25rem;
 }
-main { padding-top: 3.5rem; padding-bottom: 2rem; }
+main { padding-top: 2.5rem; padding-bottom: 2rem; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1rem; font-size: .9rem; min-height: 3rem; }
+.top nav { margin-left: auto; }
 
 a { color: var(--accent); text-underline-offset: .18em; }
 a:hover { text-decoration-thickness: 2px; }
@@ -79,9 +82,9 @@ p { margin: 0 0 1rem; }
 .when, td, .codes { font-variant-numeric: tabular-nums; }
 
 /* ---- Card: a name on a floor of light that runs to the horizon ---- */
-body:has(.hero) :is(main, footer) { max-width: 74rem; }
+body:has(.hero) { --width: 74rem; }
 main:has(.hero) { padding-top: 0; }
-.hero { position: relative; display: grid; gap: 1.5rem 3rem; align-items: center; padding: 2rem 0 3.5rem; min-height: min(44rem, 88svh); }
+.hero { position: relative; display: grid; gap: 1.5rem 3rem; align-items: center; padding: 2rem 0 3.5rem; min-height: min(42rem, 82svh); }
 .hero > :not(.floor) { position: relative; }
 .eyebrow { color: var(--accent); font-weight: 600; margin: 0 0 .8rem; }
 .hero h1 { font-size: clamp(2.9rem, 13vw, 6.6rem); line-height: .95; letter-spacing: -.05em; padding-bottom: .14em; margin-bottom: -.08em; }
@@ -107,29 +110,39 @@ main:has(.hero) { padding-top: 0; }
   .floor { height: 42%; }
 }
 
-/* ---- Tiles: the ways on from a Pass holder's Card ---- */
-.choose > h2 { font-size: clamp(1.7rem, 4vw, 2.8rem); line-height: 1.08; letter-spacing: -.035em; margin: 1.5rem 0 1.5rem; max-width: 16em; }
-.doors { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.25rem; }
-.doors li { position: relative; display: flex; flex-direction: column; padding-bottom: 1.3rem; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); transition: transform .25s, border-color .25s; }
+/* ---- A Pass holder's Card: the ways on stand on the floor, under the name ---- */
+.ways { grid-column: 1 / -1; }
+.doors { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; }
+.doors li { position: relative; display: flex; align-items: center; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); transition: transform .25s, border-color .25s; }
 .doors li:hover, .doors li:focus-within { transform: translateY(-3px); border-color: var(--accent); }
-.doors li > :not(img, svg, .blank) { margin-left: 1.4rem; margin-right: 1.4rem; }
-.doors img, .doors svg, .doors .blank { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: linear-gradient(var(--glow), transparent); }
-.doors h3 { margin-top: 1.1rem; margin-bottom: .3rem; font-size: 1.7rem; line-height: 1.1; letter-spacing: -.03em; }
-.doors h3 a { color: inherit; text-decoration: none; }
-.doors h3 a::after { content: ""; position: absolute; inset: 0; }
-.doors h3 a:focus-visible { outline: 0; }
-.doors p { color: var(--muted); margin-bottom: 0; line-height: 1.45; }
-.doors .more { margin-top: auto; padding-top: .7rem; }
-.doors .more a { position: relative; display: inline-block; padding: .3rem 0; font-weight: 600; }
+.doors img, .doors svg, .doors .blank { display: block; width: 38%; height: 5.6rem; flex: none; object-fit: cover; background: linear-gradient(var(--glow), transparent); }
+.doors a { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .8rem 1.2rem; color: inherit; text-decoration: none; font-weight: 600; font-size: 1.2rem; line-height: 1.15; letter-spacing: -.02em; }
+.doors a::before { content: ""; position: absolute; inset: 0; }
+.doors a::after { content: "→"; color: var(--accent); }
+.doors a:focus-visible { outline: 0; }
 .doors .sheet { fill: #fff; stroke: #d0dfdc; }
 .doors path { stroke: #9adbc8; stroke-width: 5; stroke-linecap: round; }
 .doors path.head { stroke: #0e4a5a; stroke-width: 9; }
-@media (min-width: 48rem) { .doors { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); } }
+@media (min-width: 48rem) {
+  .doors { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem; }
+  .doors li { flex-direction: column; align-items: stretch; }
+  .doors img, .doors svg, .doors .blank { width: 100%; height: 8.5rem; }
+}
+@media (min-width: 56rem) {
+  .hero:has(.ways) { padding: 1rem 0 2.5rem; gap: 2.2rem 4rem; min-height: 0; }
+  .hero:has(.ways) h1.nick { font-size: clamp(7rem, 12vw, 10rem); }
+  .hero:has(.ways) .portrait { height: min(23rem, 42svh); object-fit: cover; object-position: 50% 30%; }
+}
 
-.about { display: grid; gap: 0 3.5rem; margin-top: 1.5rem; }
-.about > section { margin-top: 2rem; }
-.about h2 { margin-top: 0; }
-@media (min-width: 48rem) { .about { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); } }
+/* Get in touch: the Contact Card, as a QR code to scan or straight to the phone */
+.actions .with-mouse { display: none; }
+@media (hover: hover) and (pointer: fine) { .actions .with-mouse { display: inline-block; } .actions .with-touch { display: none; } }
+.reach { width: min(27rem, calc(100vw - 2rem)); margin: auto; padding: 1.6rem; text-align: center; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
+.reach::backdrop { background: rgb(6 22 29 / .6); }
+.reach h2 { margin: 0 0 1rem; font-size: 1.6rem; letter-spacing: -.03em; }
+.reach .qr { max-width: none; padding: 0; margin-bottom: .6rem; }
+.reach-more { display: flex; justify-content: center; gap: 1.5rem; margin: 0; }
+.reach .close { position: absolute; top: .8rem; right: .8rem; width: 2.4rem; height: 2.4rem; padding: 0; font-size: 1.4rem; line-height: 1; }
 
 .stations, .entries, .spoken-list { list-style: none; padding: 0; margin: 0; }
 .stations li {
@@ -168,7 +181,6 @@ main:has(.hero) { padding-top: 0; }
   .panel { padding: 2rem; }
   .latte { width: 24rem; margin-right: 4rem; }
 }
-.page-privacy main, .page-privacy footer { max-width: 54rem; }
 .page-privacy h1 { font-size: clamp(2.5rem, 9vw, 4.6rem); letter-spacing: -.045em; }
 .page-privacy h2 { font-size: 1.6rem; letter-spacing: -.03em; margin-top: 3rem; }
 .stored { list-style: none; padding: 0; margin: 0 0 1.25rem; }
@@ -177,7 +189,7 @@ main:has(.hero) { padding-top: 0; }
 @media (min-width: 44rem) { .stored li { display: grid; grid-template-columns: 11rem 1fr; gap: 1.5rem; } }
 
 /* ---- The classic CV ---- */
-.page-cv main, .page-cv footer { max-width: 54rem; }
+.page-cv, .page-privacy { --width: 54rem; }
 .cv-head { margin-bottom: 1.5rem; }
 .cv-head h1 { font-size: clamp(2rem, 7vw, 3.6rem); }
 .cv-head .headline { margin: .4rem 0 0; }
@@ -210,18 +222,43 @@ footer .icon:hover { color: var(--accent); }
 @media print {
   :root { --bg: #fff; --fg: #000; --muted: #444; --line: #ccc; --accent: #0f6f75; }
   .button, .full-banner { display: none; }
-  footer { display: none; }
+  footer, .top { display: none; }
   a { color: inherit; text-decoration: none; }
 }
 
-/* ---- Owner app ---- */
-.owner main { padding-top: 1.5rem; }
-.owner h1 { font-size: 1.5rem; margin-bottom: 1rem; }
-.owner-nav {
-  display: flex; gap: 1.1rem; overflow-x: auto;
-  max-width: 38rem; margin: 0 auto; padding: .9rem 1.25rem 0;
-  font-size: .95rem;
+/* ---- Owner app: the same colours and cards, no effects. Phones get the
+   sections as a bar at the thumb, wider screens as a line on top. ---- */
+.owner { --width: 46rem; }
+.owner main { padding-top: 1.5rem; padding-bottom: 7rem; }
+.owner h1 { font-size: clamp(2rem, 7vw, 2.8rem); margin-bottom: 1.4rem; }
+.owner h2 { margin-top: 2rem; }
+.owner-nav { position: fixed; z-index: 1; inset: auto 0 0; display: flex; justify-content: space-around; max-width: none; padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
+.owner-nav a { flex: 1; display: grid; justify-items: center; gap: .1rem; padding: .35rem 0; border-radius: 14px; color: var(--muted); font-size: .75rem; text-decoration: none; }
+.owner-nav svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.owner-nav a[aria-current] { color: var(--accent); font-weight: 600; background: var(--bg); }
+@media (min-width: 44rem) {
+  .owner main { padding-top: 2.5rem; padding-bottom: 3rem; }
+  .owner-nav { position: static; justify-content: flex-start; gap: .4rem; max-width: var(--width); margin: 0 auto; padding: 1.2rem 1.25rem 0; background: none; border: 0; }
+  .owner-nav a { flex: none; grid-auto-flow: column; align-items: center; gap: .45rem; padding: .45rem 1rem; border: 1px solid transparent; border-radius: 99px; font-size: .95rem; }
+  .owner-nav svg { width: 1.2rem; height: 1.2rem; }
+  .owner-nav a:hover { border-color: var(--line); }
+  .owner-nav a[aria-current] { background: var(--surface); border-color: var(--line); }
 }
+.owner.signed-out { --width: 30rem; }
+.owner.signed-out main { padding-top: 18svh; }
+.owner :is(.list, .message, .pool-pass, form.stack, dl.facts, svg.chart) { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
+.owner :is(.message, .pool-pass, form.stack, dl.facts) { padding: 1.2rem; }
+.owner form.stack input, .owner form.stack textarea, .owner form.stack select { background: var(--bg); }
+.owner .list { border-spacing: 0; border-collapse: separate; overflow: hidden; }
+.owner .list td, .owner .list th { padding: .7rem 1rem; }
+.owner .list tr:last-child td { border-bottom: 0; }
+.owner .qr { margin-bottom: 1.2rem; }
+.owner .list + .small, .owner button + .small { margin-top: .8rem; }
+.owner p > .button + .button { margin-left: .3rem; }
+.owner .message { margin-bottom: .8rem; }
+.owner .message.unread { border-color: var(--accent); }
+.owner svg.chart { padding: .8rem; }
+
 button, .button {
   font: inherit; cursor: pointer;
   border: 1px solid var(--line); border-radius: 99px;
@@ -248,12 +285,13 @@ label input, label textarea, label select { margin-top: .25rem; color: var(--fg)
 .error { color: var(--error); font-weight: 600; }
 .notice { color: var(--fg); background: var(--line); padding: .6rem .8rem; border-radius: 8px; }
 .codes { font: 1.05rem var(--mono); columns: 2; }
-.tiles { list-style: none; padding: 0; margin: 0 0 1.25rem; display: grid; gap: .75rem; }
+.tiles { list-style: none; padding: 0; margin: 0 0 1.25rem; display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); }
 .tiles a {
-  display: block; padding: 1rem; border: 1px solid var(--line); border-radius: 10px;
+  display: block; height: 100%; padding: 1.1rem 1.3rem; background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
   color: var(--fg); text-decoration: none;
 }
-.tiles a strong { display: block; color: var(--accent); }
+.tiles a:hover { border-color: var(--accent); }
+.tiles a strong { display: block; font-size: 1.3rem; letter-spacing: -.02em; }
 .tiles a span { font-size: .9rem; color: var(--muted); }
 .tiles .badge { float: right; background: var(--accent); color: var(--on-accent); border-radius: 99px; padding: 0 .55rem; font-weight: 600; font-size: .8rem; line-height: 1.6; }
 .qr { background: #fff; border-radius: 12px; padding: .5rem; max-width: 22rem; margin: 0 auto; }
@@ -270,15 +308,13 @@ label input, label textarea, label select { margin-top: .25rem; color: var(--fg)
 .list { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .list th { text-align: left; font-weight: 600; font-size: .85rem; color: var(--muted); }
 .list td, .list th { padding: .5rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-.owner h2 { margin-top: 1.75rem; }
 
 /* ---- Full tier ---- */
 .full-banner {
   font-size: .9rem; color: var(--muted);
-  border: 1px solid var(--line); border-radius: 99px; padding: .3rem 1rem; margin: 0 0 1.5rem; width: fit-content; }
-.page-card .full-banner { margin: 1rem 0 0; }
+  border: 1px solid var(--line); border-radius: 99px; padding: .3rem 1rem; margin: 0; width: fit-content; }
 .full-banner strong { color: var(--fg); }
-.contact { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1.25rem; margin: 0; }
+.contact { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1.25rem; margin: 1.8rem 0 0; width: fit-content; }
 .contact dt { color: var(--muted); }
 .contact dd { margin: 0; overflow-wrap: anywhere; }
 .details { margin: .4rem 0 0; padding-left: 1.1rem; color: var(--fg); font-size: .95rem; }
@@ -304,8 +340,6 @@ label.choice { display: block; font-weight: normal; padding: .2rem 0; }
 footer nav a + a { margin-left: .6rem; }
 /* Owner inbox */
 .badge { background: var(--accent); color: var(--on-accent); border-radius: 1rem; padding: 0 .45rem; font-size: .8rem; vertical-align: middle; }
-.message { border-top: 1px solid var(--line); padding: .6rem 0; }
-.message.unread { border-left: 3px solid var(--accent); padding-left: .6rem; }
 .pre { white-space: pre-wrap; }
 dl.facts dt { font-weight: 600; margin-top: .5rem; }
 dl.facts dd { margin: 0; }

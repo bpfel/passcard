@@ -15,15 +15,14 @@
 <link rel="apple-touch-icon" href="{{asset "icon-192.png"}}">
 <script src="{{asset "owner.js"}}" defer></script>
 </head>
-<body class="owner">
+<body class="owner{{if not .SignedIn}} signed-out{{end}}">
 {{if .SignedIn}}
-<nav class="owner-nav">
-  <a href="/owner/">Home</a>
-  <a href="/owner/share" data-last-share>Share</a>
-  <a href="/owner/inbox">Inbox</a>
-  <a href="/owner/passes">Passes</a>
-  <a href="/owner/stats">Stats</a>
-  <a href="/owner/passkeys">Passkeys</a>
+<nav class="owner-nav" aria-label="Owner app">
+  <a href="/owner/"{{if eq .Section ""}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z"/></svg>Home</a>
+  <a href="/owner/share" data-last-share{{if eq .Section "share"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/></svg>Share</a>
+  <a href="/owner/inbox"{{if eq .Section "inbox"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>Inbox</a>
+  <a href="/owner/passes"{{if eq .Section "passes"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4zM8 11h5M8 14h3"/></svg>Passes</a>
+  <a href="/owner/stats"{{if eq .Section "stats"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M10 20V9M15 20v-5M20 20V5"/></svg>Stats</a>
 </nav>
 {{end}}
 <main>

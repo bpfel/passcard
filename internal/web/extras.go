@@ -15,12 +15,12 @@ import (
 
 // extraLink is an extra on the Card: a button in Public, a tile in Full.
 type extraLink struct {
-	Title, Href       string
-	Verb, Text, Image string // for the tile; Image is an address
+	Title, Href string
+	Image       string // address of the tile's picture
 }
 
 func newExtraLink(lang string, x content.Extra) extraLink {
-	l := extraLink{Title: x.Title.In(lang), Href: extraPath(lang, x.ID), Verb: x.Verb.In(lang), Text: x.Text.In(lang)}
+	l := extraLink{Title: x.Title.In(lang), Href: extraPath(lang, x.ID)}
 	if x.Image != "" {
 		l.Image = l.Href + x.Image
 	}

@@ -238,6 +238,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /"+lang+"/{$}", s.card(lang))
 		mux.HandleFunc("GET /"+lang+"/cv", s.cv(lang))
 		mux.HandleFunc("GET /"+lang+"/cv.pdf", s.cvPDF(lang))
+		mux.HandleFunc("GET /"+lang+"/contact.vcf", s.contactVCF(lang))
 		mux.Handle("/"+lang+"/x/", s.extraMux)
 	}
 	mux.HandleFunc("GET /p/{token}", s.openPass)

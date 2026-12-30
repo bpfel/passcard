@@ -25,7 +25,7 @@ func TestExtraNeedsPass(t *testing.T) {
 	if strings.Contains(get(t, h, "/en/").Body.String(), "/x/hello/") {
 		t.Error("public card links to a Pass-only extra")
 	}
-	if !strings.Contains(get(t, holder, "/de/").Body.String(), `href="/de/x/hello/">Sag hallo</a></h3>`) {
+	if !strings.Contains(get(t, holder, "/de/").Body.String(), `href="/de/x/hello/">Sag hallo</a></li>`) {
 		t.Error("holder's card lacks the extra")
 	}
 	for _, f := range []string{"", "hello.js", "nope"} {
@@ -131,13 +131,13 @@ func TestExtraAsCV(t *testing.T) {
 	h, holder := s.Handler(), asHolder(t, s)
 	const own, builtin = `href="/en/x/hello/"`, `href="/en/cv"`
 	card := get(t, holder, "/en/").Body.String()
-	if strings.Count(card, own) != 1 || !strings.Contains(card, `class="button primary" `+builtin) {
-		t.Error("with an ordinary extra, the built-in CV should have the main button")
+	if strings.Count(card, own) != 1 || strings.Index(card, builtin) > strings.Index(card, own) || !strings.Contains(card, builtin) {
+		t.Error("the built-in CV should come before an ordinary extra")
 	}
 	s.profile.Extras[0].CV = true
 	card = get(t, holder, "/en/").Body.String()
-	if strings.Count(card, own) != 2 || !strings.Contains(card, `class="button primary" `+own) || strings.Count(card, builtin) != 1 {
-		t.Error("the CV extra should have the main button and a tile, the built-in CV a tile")
+	if strings.Count(card, own) != 1 || strings.Count(card, builtin) != 1 || strings.Index(card, own) > strings.Index(card, builtin) {
+		t.Error("the CV extra should come first, then the built-in CV")
 	}
 	if strings.Contains(get(t, h, "/en/").Body.String(), own) {
 		t.Error("public card links to the CV extra")

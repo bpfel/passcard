@@ -174,10 +174,8 @@ const ExtrasDir = "extras"
 type Extra struct {
 	ID    string `yaml:"id"`    // directory name and part of the address
 	Title Text   `yaml:"title"` // label of its button on the Card
-	// Verb, Text and Image fill the extra's tile on a Pass holder's Card: one
-	// word ("Play"), a sentence, and a picture among the extra's own files.
-	Verb  Text   `yaml:"verb"`
-	Text  Text   `yaml:"text"`
+	// Image is the picture on the extra's tile on a Pass holder's Card, among
+	// the extra's own files.
 	Image string `yaml:"image"`
 	// Public extras are open to everyone; the others need a Pass.
 	Public bool `yaml:"public"`
@@ -390,8 +388,6 @@ func (p *Profile) validate() error {
 		}
 		ids[x.ID] = true
 		text(where+".title", x.Title, true)
-		text(where+".verb", x.Verb, false)
-		text(where+".text", x.Text, false)
 		if x.CV {
 			if cvs++; cvs > 1 {
 				add("%s.cv: only one extra can be the interactive CV", where)

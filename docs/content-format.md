@@ -42,7 +42,7 @@ error names the field.
 | `owner.photo` | file path | Optional. A `.jpg`, `.png` or `.webp` anywhere in the content directory, about 1600 pixels wide. Shown on a Pass holder's Card. Never public; the Public Card shows no picture. |
 | `links[]` | `{label, url}` | Shown in the footer. `url` must be absolute `https://`. LinkedIn and GitHub links appear as icons, others as their label. |
 | `spoken_languages[]` | `{name: Text, level: Text, flag}` | `flag` is optional (`de`, `en`, `fr`, `it`): the Card then shows a flag instead of the name. |
-| `extras[]` | `{id, title: Text, verb: Text, text: Text, image, public, cv}` | Optional pages of your own, see [extras.md](extras.md). |
+| `extras[]` | `{id, title: Text, image, public, cv}` | Optional pages of your own, see [extras.md](extras.md). |
 | `notfound_note` | Text | Optional text for the "not found" page, instead of the standard one. |
 | `cv[]` | section | `{title: Text, entries: [...]}` |
 | `cv[].entries[]` | entry | `title`, `org`, `place`, `from`, `to` (omit: ongoing), `summary`, `highlight` (shown on the Card), `details` (Full only), `url` (optional https link on the title) |

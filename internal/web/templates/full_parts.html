@@ -1,34 +1,19 @@
-{{define "banner"}}{{if .Holder}}
-<p class="full-banner">{{.T.full_for}} <strong>{{.Holder}}</strong></p>
-{{end}}{{end}}
 {{define "hero_name"}}<p class="eyebrow">{{.Body.Headline}}{{if .Body.Location}} · {{.Body.Location}}{{end}}</p>
     <h1{{if .Body.Nickname}} class="nick" aria-label="{{.Body.Name}}"{{end}}>{{or .Body.Nickname .Body.Name}}</h1>{{end}}
 {{define "aside"}}{{if .Body.HasPhoto}}<img class="portrait" src="/photo" width="960" height="640" alt="{{.T.photo_alt}} {{.Body.Name}}">{{end}}{{end}}
-{{define "actions"}}<p class="actions">{{with .CVExtra}}<a class="button primary" href="{{.Href}}">{{.Title}}</a>{{else}}<a class="button primary" href="/{{.Lang}}/cv">{{.T.cv}}</a>{{end}} <a class="button" href="#contact">{{.T.c_title}}</a></p>{{end}}
-{{define "door_image"}}{{if .Image}}<img src="{{.Image}}" alt="" loading="lazy">{{else}}<span class="blank"></span>{{end}}{{end}}
-{{define "more"}}
-<section class="choose" aria-labelledby="choose">
-<h2 id="choose">{{.T.card_choose}}</h2>
-<ul class="doors">
-{{with .CVExtra}}<li>{{template "door_image" .}}<h3><a href="{{.Href}}">{{or .Verb $.T.verb_cv_extra}}</a></h3><p>{{or .Text .Title}}</p></li>{{end}}
-<li><svg viewBox="0 0 320 200" aria-hidden="true"><g transform="rotate(-4 160 110)"><rect class="sheet" x="100" y="26" width="120" height="164" rx="6"/><path class="head" d="M116 50h52"/><path d="M116 72h88M116 88h70M116 112h88M116 128h60M116 152h88M116 168h76"/></g></svg><h3><a href="/{{.Lang}}/cv">{{.T.verb_cv}}</a></h3><p>{{.T.cv_text}}</p>{{if .Body.HasPDF}}<p class="more"><a href="/{{.Lang}}/cv.pdf" download>{{.T.pdf}}</a></p>{{end}}</li>
-{{range .Extras}}<li>{{template "door_image" .}}<h3><a href="{{.Href}}">{{or .Verb .Title}}</a></h3><p>{{or .Text .Title}}</p></li>
-{{end}}</ul>
-</section>
-<div class="about">
-{{with .Body}}
-<section id="contact">
-<h2>{{$.T.c_title}}</h2>
-<dl class="contact">
-  {{if .Mobile}}<dt>{{$.T.c_mobile}}</dt><dd><a href="tel:{{.Mobile}}">{{.Mobile}}</a></dd>{{end}}
-  {{if .Email}}<dt>{{$.T.f_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}
-  {{with .Work}}{{if .Phone}}<dt>{{$.T.c_work_phone}}</dt><dd><a href="tel:{{.Phone}}">{{.Phone}}</a></dd>{{end}}
-  {{if .Email}}<dt>{{$.T.c_work_email}}</dt><dd><a href="mailto:{{.Email}}">{{.Email}}</a></dd>{{end}}{{end}}
-</dl>
-</section>
-{{end}}
-<section>{{template "facts" .}}</section>
-</div>
-{{end}}
+{{define "actions"}}{{/* No script needed: style.css shows the button where there is a mouse, the link on phones. */}}<p class="actions"><button type="button" class="primary with-mouse" popovertarget="reach">{{.T.c_title}}</button><a class="button primary with-touch" href="/{{.Lang}}/contact.vcf">{{.T.c_title}}</a></p>
+    <div id="reach" class="reach" popover role="dialog" aria-labelledby="reach-title">
+      <h2 id="reach-title">{{.T.c_title}}</h2>
+      <div class="qr">{{.Body.QR}}</div>
+      <p>{{.T.c_scan}}</p>
+      <p class="reach-more"><a href="/{{.Lang}}/contact.vcf" download>{{.T.c_save}}</a> <a href="/{{.Lang}}/contact">{{.T.c_write}}</a></p>
+      <button type="button" class="close" popovertarget="reach" popovertargetaction="hide" aria-label="{{.T.close}}">×</button>
+    </div>{{end}}
+{{define "door"}}<li>{{if .Image}}<img src="{{.Image}}" alt="">{{else}}<span class="blank"></span>{{end}}<a href="{{.Href}}">{{.Title}}</a></li>{{end}}
+{{define "more"}}<nav class="ways" aria-label="{{.T.card_choose}}"><ul class="doors">
+{{with .CVExtra}}{{template "door" .}}{{end}}
+<li><svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="rotate(-4 160 110)"><rect class="sheet" x="100" y="52" width="120" height="164" rx="6"/><path class="head" d="M116 74h52"/><path d="M116 94h88M116 109h70M116 132h88M116 147h60M116 170h88M116 185h76"/></g></svg><a href="/{{.Lang}}/cv">{{.T.classic_cv}}</a></li>
+{{range .Extras}}{{template "door" .}}
+{{end}}</ul></nav>{{end}}
 {{define "details"}}{{if .Details}}<ul class="details">{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
 {{define "pdf"}}{{if .Body.HasPDF}}<p class="actions"><a class="button primary" href="/{{.Lang}}/cv.pdf" download>{{.T.download_cv}}</a></p>{{end}}{{end}}

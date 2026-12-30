@@ -9,8 +9,8 @@
     {{block "actions" $}}<p class="actions"><a class="button primary" href="/{{$.Lang}}/request">{{$.T.request_access}}</a>{{range $.Extras}} <a class="button" href="{{.Href}}">{{.Title}}</a>{{end}}</p>{{end}}
   </div>
   {{block "aside" $}}<div class="facts-card">{{template "facts" .}}</div>{{end}}
+  {{block "more" $}}{{end}}
 </header>
-{{block "more" $}}{{end}}
 {{end}}{{end}}
 {{define "facts"}}{{if .Body.Highlights}}
 <ol class="stations" aria-label="{{.T.highlights}}">

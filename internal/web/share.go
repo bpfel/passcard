@@ -190,10 +190,11 @@ type homeStats struct {
 	Pending       int
 	Unread        int
 	PushAvailable bool
+	PublicURL     string
 }
 
 func (s *Server) homeStats(ctx context.Context) homeStats {
-	st := homeStats{Name: s.profile.Owner.Name}
+	st := homeStats{Name: s.profile.Owner.Name, PublicURL: "/" + s.profile.Languages[0] + "/?public"}
 	var err error
 	if st.ActivePasses, st.Opened7d, err = s.store.PassStats(ctx); err != nil {
 		s.log.Error("home stats", "err", err)

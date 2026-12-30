@@ -3,12 +3,14 @@ package web
 import (
 	"bytes"
 	"errors"
+	"html/template"
 	"net/http"
 	"time"
 
 	"github.com/bpfel/passcard/internal/full"
 	"github.com/bpfel/passcard/internal/notify"
 	"github.com/bpfel/passcard/internal/public"
+	"github.com/bpfel/passcard/internal/share"
 	"github.com/bpfel/passcard/internal/store"
 )
 
@@ -122,12 +124,49 @@ func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, s.profile.Owner.Photo, s.started, bytes.NewReader(s.profile.PhotoBytes))
 }
 
+// fullCard is the Full Card with the Contact Card as a QR code.
+type fullCard struct {
+	full.Card
+	QR template.HTML
+}
+
+// holderCard is the Contact Card a Pass holder gets: the same details the
+// contact page shows them.
+func (s *Server) holderCard() share.Contact {
+	return s.contactCard(contactOpts{Mobile: true, Email: true, Work: true}, nil)
+}
+
+// contactVCF hands the Contact Card to Pass holders as a file. Phones offer to
+// save it as a contact.
+func (s *Server) contactVCF(lang string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Vary", "Cookie")
+		h := s.holder(r)
+		if h == nil {
+			s.notFound(w, r, lang)
+			return
+		}
+		s.record(r, h, "download", "contact.vcf")
+		w.Header().Set("Content-Type", "text/vcard; charset=utf-8")
+		// inline: an iPhone then shows the contact at once instead of a file.
+		w.Header().Set("Content-Disposition", `inline; filename="contact.vcf"`)
+		w.Header().Set("Cache-Control", "private, no-store")
+		_, _ = w.Write([]byte(share.VCard(s.holderCard())))
+	}
+}
+
 func (s *Server) card(lang string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Vary", "Cookie")
-		if h := s.holder(r); h != nil {
+		// ?public shows the Card as everyone else sees it.
+		if h := s.holder(r); h != nil && !r.URL.Query().Has("public") {
 			s.record(r, h, "view", lang)
-			s.renderFull(w, r, "card_full", lang, "", h, full.NewCard(s.profile, lang, h.Pass.DisplayLabel()))
+			qr, err := share.QRSVG(share.VCard(s.holderCard()))
+			if err != nil {
+				s.fail(w, err)
+				return
+			}
+			s.renderFull(w, r, "card_full", lang, "", h, fullCard{full.NewCard(s.profile, lang, h.Pass.DisplayLabel()), template.HTML(qr)}) //nolint:gosec // built here from the profile
 			return
 		}
 		s.render(w, r, http.StatusOK, "card", lang, "", public.NewCard(s.profile, lang))
