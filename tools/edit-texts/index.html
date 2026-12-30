@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Texts</title>
+<style>
+:root { color-scheme: light dark; --bg: light-dark(#f3f8f7, #06161d); --card: light-dark(#fff, #0c232c); --ink: light-dark(#0b2530, #e6f4ef); --soft: light-dark(#4d6a72, #8fb0b0); --line: light-dark(#d5e3e1, #1d3f49); --teal: light-dark(#127a7a, #9adbc8); --spark: #ff8a5b; }
+* { box-sizing: border-box; } body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+header { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; padding: 10px 24px; background: var(--bg); border-bottom: 1px solid var(--line); }
+h1 { font-size: 18px; margin: 0; } #state { min-width: 9em; color: var(--soft); font-size: 14px; } #state.bad { color: #fff; background: #b3261e; padding: 4px 12px; border-radius: 99px; }
+header input { flex: 1 1 180px; max-width: 320px; } header .f { display: flex; gap: 6px; }
+button, input, textarea { font: inherit; color: inherit; } input, textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+button { background: none; border: 1px solid var(--line); border-radius: 99px; padding: 5px 14px; cursor: pointer; font-size: 14px; } button[aria-pressed=true] { background: var(--teal); border-color: var(--teal); color: var(--bg); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.wrap { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 28px; max-width: 1400px; margin: 0 auto; padding: 20px 24px 40vh; }
+nav { position: sticky; top: 74px; align-self: start; max-height: calc(100vh - 90px); overflow: auto; font-size: 14px; } nav a { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; color: inherit; text-decoration: none; } nav a:hover { background: var(--card); } nav span { color: var(--soft); white-space: nowrap; } nav a.full span { color: var(--teal); font-weight: 600; }
+h2 { font-size: 22px; line-height: 1.2; margin: 36px 0 12px; scroll-margin-top: 80px; } section:first-child h2 { margin-top: 0; }
+.it { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 14px; padding: 12px 16px 14px; margin-bottom: 12px; scroll-margin: 90px; } .it.ok { border-left-color: var(--teal); } .it.ch { border-left-color: var(--spark); }
+.top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--soft); } .top b { flex: 1; font-weight: 600; } .top button { padding: 3px 12px; font-size: 13px; }
+.two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; }
+.other { color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 8px; } textarea { display: block; resize: none; overflow: hidden; line-height: 1.5; } .note { margin-top: 8px; font-size: 14px; border-style: dashed; } .was { margin: 6px 2px 0; font-size: 13px; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; } [hidden] { display: none !important; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 40vh; } nav { display: none; } .two { grid-template-columns: minmax(0, 1fr); gap: 8px; } header { padding: 10px 14px; } }
+</style></head><body>
+<header><h1>Texts</h1><span id="state" role="status">Loading…</span><input id="q" type="search" placeholder="Search both languages" aria-label="Search">
+<div class="f" role="group" aria-label="Show"><button data-f="all" aria-pressed="true">All</button><button data-f="open" aria-pressed="false">Unread</button><button data-f="ch" aria-pressed="false">Changed</button></div></header>
+<div class="wrap"><nav id="nav" aria-label="Sections"></nav><main id="main"></main></div>
+<script>
+const $ = (s, e = document) => e.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+let items = [], filter = "all"; const pending = new Map(), groups = new Map();
+const changed = i => i.new !== i.text, seen = i => i.ok || changed(i);
+function state() {
+  const s = $("#state"), n = items.filter(seen).length, c = items.filter(changed).length;
+  s.className = pending.size && pending.bad ? "bad" : ""; s.textContent = pending.bad && pending.size ? "Not saved, trying again…" : (pending.size ? "Saving…" : "Saved") + ` · ${n} of ${items.length} read · ${c} changed`;
+  for (const [g, o] of groups) { const k = o.items.filter(seen).length; o.count.textContent = k === o.items.length ? "✓" : `${k}/${o.items.length}`; o.link.classList.toggle("full", k === o.items.length); }
+}
+let timer, busy = false;
+const json = i => JSON.stringify({ id: i.id, new: i.new, note: i.note, read: seen(i), other: i.other, text: i.text, group: i.group, what: i.what });
+function save(i, wait = 500) { pending.set(i.id, i); paint(i); state(); clearTimeout(timer); timer = setTimeout(flush, wait); }
+async function flush() {
+  if (busy) return; busy = true;
+  for (const [id, i] of [...pending]) {
+    const body = json(i);
+    try { const r = await fetch("/save", { method: "POST", headers: { "Content-Type": "application/json" }, body }); if (!r.ok) throw 0; pending.bad = false; if (body === json(i)) pending.delete(id); }
+    catch { pending.bad = true; break; }
+  }
+  busy = false; state(); if (pending.size) { clearTimeout(timer); timer = setTimeout(flush, pending.bad ? 3000 : 300); }
+}
+addEventListener("beforeunload", e => { if (pending.size) { flush(); e.preventDefault(); } });
+const grow = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
+function paint(i) { i.el.classList.toggle("ch", changed(i)); i.el.classList.toggle("ok", !!i.ok); i.okB.setAttribute("aria-pressed", seen(i)); i.okB.textContent = seen(i) ? "✓ Read" : "Mark as read"; i.undo.hidden = i.was.hidden = !changed(i); }
+function show() {
+  const q = $("#q").value.trim().toLowerCase();
+  for (const o of groups.values()) { let n = 0; for (const i of o.items) { const v = (!q || (i.new + "\n" + i.other).toLowerCase().includes(q)) && (filter === "all" || (filter === "ch" ? changed(i) || i.note : !seen(i))); i.el.hidden = !v; n += v; if (v) grow(i.ta); } o.sec.hidden = o.link.hidden = !n; }
+}
+function next(i) { const L = items.filter(x => !x.el.hidden), n = L[L.indexOf(i) + 1]; if (n) { n.ta.focus({ preventScroll: true }); n.el.scrollIntoView({ block: "center" }); } }
+/* Under "Unread", a text goes away once it is marked as read; the next one takes its place. */
+function leave(i) {
+  if (filter !== "open" || !i.ok) return false;
+  const L = items.filter(x => !x.el.hidden), at = L.indexOf(i), n = L[at + 1] || L[at - 1], y = i.el.getBoundingClientRect().top, o = groups.get(i.group);
+  i.el.hidden = true; o.sec.hidden = o.link.hidden = o.items.every(x => x.el.hidden);
+  if (n) { n.ta.focus({ preventScroll: true }); if (L[at + 1]) scrollBy(0, n.el.getBoundingClientRect().top - y); }
+  return true;
+}
+fetch("/data").then(r => r.json()).then(d => {
+  items = d.items; for (const i of items) { const s = d.saved[i.id] || {}; i.new = s.new ?? i.text; i.note = s.note || ""; i.ok = !!s.read; }
+  for (const i of items) {
+    if (!groups.has(i.group)) { const sec = el("section"), h = el("h2", "", i.group), link = el("a", "", i.group), count = el("span"); h.id = "g" + groups.size; link.href = "#" + h.id; link.append(count); sec.append(h); $("#main").append(sec); $("#nav").append(link); groups.set(i.group, { sec, link, count, items: [] }); }
+    const o = groups.get(i.group); o.items.push(i);
+    const box = i.el = el("article", "it"), top = el("div", "top"), two = el("div", "two");
+    i.okB = el("button"); i.undo = el("button", "", "Undo"); const nb = el("button", "", "Note");
+    top.append(el("b", "", i.what + (i.n > 1 ? ` · used ${i.n}×` : "")), i.undo, nb, i.okB);
+    const other = el("div", "other", i.other), r = el("div"); other.lang = d.other; const ta = i.ta = el("textarea"); ta.lang = d.lang; ta.spellcheck = true; ta.rows = 1; ta.value = i.new; ta.setAttribute("aria-label", d.lang + ": " + i.what);
+    i.was = el("p", "was", "Before: " + i.text); const note = el("input", "note"); note.placeholder = "Note, e.g. “change the other language too”"; note.setAttribute("aria-label", "Note"); note.value = i.note; note.hidden = !i.note;
+    r.append(ta, i.was, note); two.append(other, r); box.append(top, two); o.sec.append(box);
+    const multi = i.text.includes("\n");
+    ta.oninput = () => { if (!multi && ta.value.includes("\n")) ta.value = ta.value.replace(/\s*\n\s*/g, " "); i.new = ta.value; grow(ta); save(i); };
+    note.oninput = () => { i.note = note.value; save(i); };
+    i.okB.onclick = () => { i.ok = !i.ok; save(i, 0); leave(i); }; i.undo.onclick = () => { i.new = ta.value = i.text; grow(ta); save(i, 0); }; nb.onclick = () => { note.hidden = false; note.focus(); };
+    box.onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); i.ok = true; save(i, 0); if (!leave(i)) next(i); } else if (e.key === "Enter" && e.target === ta && !multi) e.preventDefault(); };
+    paint(i);
+  }
+  show(); state(); document.fonts.ready.then(show);
+}).catch(() => { $("#state").className = "bad"; $("#state").textContent = "Could not load the texts"; });
+let rs; addEventListener("resize", () => { clearTimeout(rs); rs = setTimeout(show, 150); });
+$("#q").oninput = show; document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x === b)); show(); });
+</script></body></html>
