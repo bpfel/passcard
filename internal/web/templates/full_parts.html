@@ -1,7 +1,7 @@
 {{define "hero_name"}}<p class="eyebrow">{{.Body.Headline}}{{if .Body.Location}} · {{.Body.Location}}{{end}}</p>
     <h1{{if .Body.Nickname}} class="nick" aria-label="{{.Body.Name}}"{{end}}>{{or .Body.Nickname .Body.Name}}</h1>{{end}}
 {{define "aside"}}{{if .Body.HasPhoto}}<img class="portrait" src="/photo" width="960" height="640" alt="{{.T.photo_alt}} {{.Body.Name}}">{{end}}{{end}}
-{{define "actions"}}{{/* No script needed: style.css shows the button where there is a mouse, the link on phones. */}}<p class="actions"><button type="button" class="primary with-mouse" popovertarget="reach">{{.T.c_title}}</button><a class="button primary with-touch" href="/{{.Lang}}/contact.vcf">{{.T.c_title}}</a></p>
+{{define "actions"}}{{/* No script needed: style.css shows the button where there is a mouse, the link on phones. */}}<p class="actions"><button type="button" class="primary with-mouse" popovertarget="reach">{{.T.c_title}}</button><a class="button primary with-touch" href="/{{.Lang}}/contact.vcf">{{.T.c_title}}</a>{{range .Extras}} <a class="button" href="{{.Href}}">{{.Title}}</a>{{end}}</p>
     <div id="reach" class="reach" popover role="dialog" aria-labelledby="reach-title">
       <h2 id="reach-title">{{.T.c_title}}</h2>
       <div class="qr">{{.Body.QR}}</div>
@@ -9,11 +9,9 @@
       <p class="reach-more"><a href="/{{.Lang}}/contact.vcf" download>{{.T.c_save}}</a> <a href="/{{.Lang}}/contact">{{.T.c_write}}</a></p>
       <button type="button" class="close" popovertarget="reach" popovertargetaction="hide" aria-label="{{.T.close}}">×</button>
     </div>{{end}}
-{{define "door"}}<li>{{if .Image}}<img src="{{.Image}}" alt="">{{else}}<span class="blank"></span>{{end}}<a href="{{.Href}}">{{.Title}}</a></li>{{end}}
 {{define "more"}}<nav class="ways" aria-label="{{.T.card_choose}}"><ul class="doors">
-{{with .CVExtra}}{{template "door" .}}{{end}}
+{{with .CVExtra}}<li>{{if .Image}}<img src="{{.Image}}" alt="">{{else}}<span class="blank"></span>{{end}}<a href="{{.Href}}">{{.Title}}</a></li>{{end}}
 <li><svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="rotate(-4 160 110)"><rect class="sheet" x="100" y="52" width="120" height="164" rx="6"/><path class="head" d="M116 74h52"/><path d="M116 94h88M116 109h70M116 132h88M116 147h60M116 170h88M116 185h76"/></g></svg><a href="/{{.Lang}}/cv">{{.T.classic_cv}}</a></li>
-{{range .Extras}}{{template "door" .}}
-{{end}}</ul></nav>{{end}}
+</ul></nav>{{end}}
 {{define "details"}}{{if .Details}}<ul class="details">{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
 {{define "pdf"}}{{if .Body.HasPDF}}<p class="actions"><a class="button primary" href="/{{.Lang}}/cv.pdf" download>{{.T.download_cv}}</a></p>{{end}}{{end}}

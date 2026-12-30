@@ -13,7 +13,7 @@ import (
 	"github.com/bpfel/passcard/internal/store"
 )
 
-// extraLink is an extra on the Card: a button in Public, a tile in Full.
+// extraLink is an extra on the Card: a button, or the tile of the interactive CV.
 type extraLink struct {
 	Title, Href string
 	Image       string // address of the tile's picture
@@ -28,7 +28,7 @@ func newExtraLink(lang string, x content.Extra) extraLink {
 }
 
 // extraLinks lists the extras this visitor may open, except the interactive
-// CV, which comes first.
+// CV, which has its own tile.
 func (s *Server) extraLinks(lang string, holder bool) []extraLink {
 	var out []extraLink
 	for _, x := range s.profile.Extras {

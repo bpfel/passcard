@@ -176,8 +176,7 @@ const ExtrasDir = "extras"
 type Extra struct {
 	ID    string `yaml:"id"`    // directory name and part of the address
 	Title Text   `yaml:"title"` // label of its button on the Card
-	// Image is the picture on the extra's tile on a Pass holder's Card, among
-	// the extra's own files.
+	// Image is the picture on the interactive CV's tile, among the extra's own files.
 	Image string `yaml:"image"`
 	// Public extras are open to everyone; the others need a Pass.
 	Public bool `yaml:"public"`

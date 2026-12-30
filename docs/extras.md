@@ -15,8 +15,8 @@ content/
 ```yaml
 extras:
   - id: hello                       # directory name; lowercase letters, digits, dashes
-    title: { en: Say hello, de: Sag hallo }   # its name on the Card
-    image: img/cover.jpg            # optional: a wide picture for its tile, from this directory
+    title: { en: Say hello, de: Sag hallo }   # its button on the Card
+    image: img/cover.jpg            # optional, with cv: a wide picture for its tile, from this directory
     public: false                   # default: only Pass holders can open it
     cv: false                       # true: this is your interactive CV, see below
 ```
@@ -26,7 +26,7 @@ The example is in [`example/content/extras/hello`](../example/content/extras/hel
 ## Your own interactive CV
 
 With `cv: true`, an extra becomes the interactive CV: it gets the first tile
-on a Pass holder's Card. The built-in CV page stays beside it, at
+on a Pass holder's Card instead of a button. The built-in CV page stays beside it, at
 `/{lang}/cv`, so link to it from your extra (`../../cv`). Only one extra can be the CV, and it cannot be public.
 
 Downloads don't work from inside an extra. Link to the Card or the built-in CV

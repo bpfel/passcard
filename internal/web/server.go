@@ -300,7 +300,7 @@ type pageData struct {
 	Page      string
 	Terms     bool        // there are terms to agree to
 	Holder    string      // label of the Pass in use, on Full pages
-	Extras    []extraLink // buttons on the Card, tiles in Full
+	Extras    []extraLink // buttons on the Card
 	CVExtra   *extraLink  // the Owner's own interactive CV, on Full pages
 	LangLinks []langLink
 	Links     []content.Link // shown in the footer
