@@ -12,8 +12,7 @@
     </div>{{end}}
 {{define "more"}}<nav class="ways" aria-label="{{.T.card_choose}}"><ul class="doors">
 {{with .CVExtra}}<li class="lead">{{if .Image}}<img src="{{.Image}}" alt="">{{else}}<span class="blank"></span>{{end}}<a href="{{.Href}}">{{.Title}}</a></li>{{end}}
-<li><svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="rotate(-4 160 110)"><rect class="sheet" x="100" y="52" width="120" height="164" rx="6"/><path class="head" d="M116 74h52"/><path d="M116 94h88M116 109h70M116 132h88M116 147h60M116 170h88M116 185h76"/></g></svg><a href="/{{.Lang}}/cv">{{.T.classic_cv}}</a></li>
+<li><svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="rotate(-4 160 110)"><rect class="sheet" x="100" y="52" width="120" height="164" rx="6"/><path class="head" d="M116 74h52"/><path d="M116 94h88M116 109h70M116 132h88M116 147h60M116 170h88M116 185h76"/></g></svg><a href="/{{.Lang}}/cv{{if .Body.HasPDF}}.pdf" download{{else}}"{{end}}>{{.T.classic_cv}}{{if .Body.HasPDF}}<svg class="get" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4 16.5v3a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg>{{end}}</a></li>
 </ul></nav>
 <div class="last">{{template "reach" .}}</div>{{end}}
 {{define "details"}}{{if .Details}}<ul class="details">{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
-{{define "pdf"}}{{if .Body.HasPDF}}<p class="actions"><a class="button primary" href="/{{.Lang}}/cv.pdf" download>{{.T.download_cv}}</a></p>{{end}}{{end}}

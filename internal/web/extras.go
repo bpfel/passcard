@@ -74,11 +74,15 @@ func (s *Server) extraRoutes(mux *http.ServeMux) error {
 // extraCSP lets an extra run its own scripts, but keeps it apart from the rest
 // of the site: it can load and call only its own address, cannot submit forms,
 // and cannot open or frame other pages (such as the Owner app).
-func (s *Server) extraCSP(lang, id string) string {
-	own := s.cfg.Origin() + extraPath(lang, id)
+func (s *Server) extraCSP(lang string, x content.Extra) string {
+	own := s.cfg.Origin() + extraPath(lang, x.ID)
+	sandbox := "allow-scripts allow-same-origin"
+	if x.CV {
+		sandbox += " allow-downloads" // it links to the PDF
+	}
 	return "default-src 'none'; script-src " + own + "; style-src " + own + "; img-src " + own + " data:; " +
 		"font-src " + own + "; media-src " + own + "; connect-src " + own + "; " +
-		"base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox allow-scripts allow-same-origin"
+		"base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox " + sandbox
 }
 
 func (s *Server) extra(lang string, x content.Extra, files fs.FS) http.HandlerFunc {
@@ -94,7 +98,7 @@ func (s *Server) extra(lang string, x content.Extra, files fs.FS) http.HandlerFu
 				s.notFound(w, r, lang)
 				return
 			}
-			w.Header().Set("Content-Security-Policy", s.extraCSP(lang, x.ID))
+			w.Header().Set("Content-Security-Policy", s.extraCSP(lang, x))
 			w.Header().Set("Cache-Control", "private, no-cache")
 			if page {
 				s.countView(r, x.ID, lang, h != nil)

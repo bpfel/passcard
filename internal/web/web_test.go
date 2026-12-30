@@ -55,6 +55,7 @@ var publicPaths = []string{"/en/", "/de/"}
 
 func TestPagesRender(t *testing.T) {
 	s := newTestSite(t)
+	s.profile.CVPDFBytes = nil // the CV as a page
 	pub, h := s.Handler(), asHolder(t, s)
 	want := map[string][]string{
 		"/en/":   {"Jane Doe", "Lead Systems Engineer", "Sep 2019 – today", `href="/de/"`, `aria-label="GitHub"`, `aria-label="LinkedIn"`},
@@ -193,7 +194,9 @@ func TestOnlyGet(t *testing.T) {
 }
 
 func TestCVEntryLink(t *testing.T) {
-	h := asHolder(t, newTestSite(t))
+	s := newTestSite(t)
+	s.profile.CVPDFBytes = nil // the CV as a page
+	h := asHolder(t, s)
 	body := get(t, h, "/en/cv").Body.String()
 	if !strings.Contains(body, `<a href="https://example.org/pump-simulator" rel="noopener">Pump simulator</a>`) {
 		t.Error("CV entry url not linked")
@@ -203,6 +206,7 @@ func TestCVEntryLink(t *testing.T) {
 // Without a Pass, the CV leads to the access request form.
 func TestHoldersOnlyPages(t *testing.T) {
 	s := newTestSite(t)
+	s.profile.CVPDFBytes = nil // the CV as a page
 	h, holder := s.Handler(), asHolder(t, s)
 	for _, path := range []string{"/en/cv", "/de/cv"} {
 		rec := get(t, h, path)

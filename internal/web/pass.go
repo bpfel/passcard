@@ -219,8 +219,13 @@ func (s *Server) card(lang string) http.HandlerFunc {
 	}
 }
 
+// cv shows the CV as a page, unless there is a PDF of it: then that is the CV.
 func (s *Server) cv(lang string) http.HandlerFunc {
 	return s.holdersOnly(lang, func(w http.ResponseWriter, r *http.Request, h *store.Holder) {
+		if len(s.profile.CVPDFBytes[lang]) > 0 {
+			http.Redirect(w, r, "/"+lang+"/cv.pdf", http.StatusSeeOther)
+			return
+		}
 		s.record(r, h, "view", lang)
 		s.renderFull(w, r, "cv_full", lang, "/cv", h, full.NewCV(s.profile, lang))
 	})

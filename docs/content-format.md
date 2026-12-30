@@ -48,7 +48,7 @@ error names the field.
 | `terms` | see below | Optional. What a visitor agrees to before a Pass opens anything. |
 | `cv[]` | section | `{title: Text, entries: [...]}` |
 | `cv[].entries[]` | entry | `title`, `org`, `place`, `from`, `to` (omit: ongoing), `summary`, `highlight` (shown on the Card), `details` (Full only), `url` (optional https link on the title) |
-| `cv_pdf` | translatable file name | Optional. A PDF in the content directory, downloadable by Pass holders only: one for all languages, or one per language (`{ en: cv-en.pdf, de: cv-de.pdf }`). |
+| `cv_pdf` | translatable file name | Optional. A PDF in the content directory, for Pass holders only. The Card then offers it as a download, and there is no CV page. One for all languages, or one per language (`{ en: cv-en.pdf, de: cv-de.pdf }`). |
 | `cv_pdf_name` | translatable | File name for the download (default `CV.pdf`). |
 
 ### Terms

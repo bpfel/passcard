@@ -12,6 +12,7 @@ type Card struct {
 	public.Card
 	HasPhoto    bool
 	PhonePhoto  bool // there is one in 4:5 for phones
+	HasPDF      bool // the CV is a download, not a page
 	HolderLabel string
 }
 
@@ -32,7 +33,6 @@ type CV struct {
 	Headline string
 	Sections []Section
 	Spoken   []public.Spoken
-	HasPDF   bool
 }
 
 // Section is a Full CV section.
@@ -53,6 +53,7 @@ func NewCard(p *content.Profile, lang, holder string) Card {
 		Card:        public.NewCard(p, lang),
 		HasPhoto:    len(p.PhotoBytes) > 0,
 		PhonePhoto:  len(p.PhotoPhoneBytes) > 0,
+		HasPDF:      len(p.CVPDFBytes[lang]) > 0,
 		HolderLabel: holder,
 	}
 }
@@ -60,7 +61,7 @@ func NewCard(p *content.Profile, lang, holder string) Card {
 // NewCV builds the Full CV in lang.
 func NewCV(p *content.Profile, lang string) CV {
 	pub := public.NewCV(p, lang)
-	cv := CV{Name: pub.Name, Headline: pub.Headline, Spoken: pub.Spoken, HasPDF: len(p.CVPDFBytes[lang]) > 0}
+	cv := CV{Name: pub.Name, Headline: pub.Headline, Spoken: pub.Spoken}
 	for i, s := range p.CV {
 		sec := Section{Title: pub.Sections[i].Title}
 		for j, e := range s.Entries {
