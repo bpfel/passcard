@@ -185,7 +185,8 @@ func TestExtraVersion(t *testing.T) {
 	a := fstest.MapFS{"index.html": {Data: []byte("<p>one")}, "img/a.jpg": {Data: []byte("x")}}
 	b := fstest.MapFS{"index.html": {Data: []byte("<p>two")}, "img/a.jpg": {Data: []byte("x")}}
 	c := fstest.MapFS{"index.html": {Data: []byte("<p>one")}, "img/b.jpg": {Data: []byte("x")}}
-	if v(a) != v(a) || v(a) == v(b) || v(a) == v(c) {
+	first, again := v(a), v(a)
+	if first != again || first == v(b) || first == v(c) {
 		t.Error("the version must follow the files' names and contents, and only them")
 	}
 }
