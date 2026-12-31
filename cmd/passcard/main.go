@@ -7,7 +7,7 @@
 //	PASSCARD_DATA       data directory for the database (default /data)
 //	PASSCARD_LISTEN     listen address (default :8080)
 //
-// See README.md for mail, push and GeoIP settings.
+// See READMORE.md for mail, push and GeoIP settings.
 //
 // "passcard healthcheck" asks the running server for /healthz and exits 0 or 1,
 // so the container image needs no shell tools. "passcard check" validates the
