@@ -18,7 +18,7 @@ import (
 // link opened from an email or a QR scanner still counts as signed in.
 const passCookie = "pass"
 
-// passCookieTTL bounds how long a device stays recognised; revoking or
+// passCookieTTL bounds how long a device stays recognized; revoking or
 // expiring the Pass ends Full immediately regardless.
 const passCookieTTL = 365 * 24 * time.Hour
 
@@ -61,7 +61,7 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer") // never leak the token onwards
 	if !s.passRate.allow("open:" + rateKey(r)) {
-		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		http.Error(w, ui[lang]["err_rate"], http.StatusTooManyRequests)
 		return
 	}
 	// Link previews (chat apps, mail scanners that say so) see the public
@@ -105,7 +105,7 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)), a)
 	if errors.Is(err, store.ErrTooMany) {
-		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		http.Error(w, ui[lang]["err_rate"], http.StatusTooManyRequests)
 		return
 	}
 	if err != nil {
@@ -212,7 +212,7 @@ func (s *Server) card(lang string) http.HandlerFunc {
 				s.fail(w, err)
 				return
 			}
-			s.renderFull(w, r, "card_full", lang, "", h, fullCard{full.NewCard(s.profile, lang, h.Pass.DisplayLabel()), template.HTML(qr)}) //nolint:gosec // built here from the profile
+			s.renderFull(w, r, "card_full", lang, "", h, fullCard{full.NewCard(s.profile, lang, h.Pass.Label), template.HTML(qr)}) //nolint:gosec // built here from the profile
 			return
 		}
 		s.render(w, r, http.StatusOK, "card", lang, "", public.NewCard(s.profile, lang))
@@ -253,5 +253,5 @@ func (s *Server) holdersOnly(lang string, next func(http.ResponseWriter, *http.R
 func (s *Server) renderFull(w http.ResponseWriter, r *http.Request, page, lang, suffix string, h *store.Holder, body any) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Robots-Tag", "noindex")
-	s.renderWith(w, r, http.StatusOK, page, lang, suffix, body, h.Pass.DisplayLabel())
+	s.renderWith(w, r, http.StatusOK, page, lang, suffix, body, h)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -104,5 +105,105 @@ func TestDatabaseFileIsPrivate(t *testing.T) {
 	fi, err := os.Stat(filepath.Join(dir, "passcard.sqlite3"))
 	if err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("%v %v", fi.Mode(), err)
+	}
+}
+
+// A view updates the Pass that was used, not the one whose id equals the device's.
+func TestRecordUpdatesItsOwnPass(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	now := time.Unix(1_800_000_000, 0)
+	s.SetClock(func() time.Time { return now })
+	p, _ := s.NewPass(ctx, "Rita", "", KindManual, "", time.Time{})
+	other, _ := s.NewPass(ctx, "Other", "", KindManual, "", time.Time{})
+	// other's device comes first, so p's device gets other's id.
+	if _, err := s.OpenPass(ctx, other, "ua", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.OpenPass(ctx, p, "ua", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := s.HolderBySession(ctx, v.Session)
+	if h.DeviceID != other.ID {
+		t.Fatalf("device %d, want %d for this test", h.DeviceID, other.ID)
+	}
+	opened, _ := s.Pass(ctx, other.ID)
+	now = now.Add(time.Hour)
+	if err := s.Record(ctx, h, "view", "/en/", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.Pass(ctx, p.ID)
+	if !got.LastUsedAt.Equal(now) {
+		t.Errorf("Pass last used %v, want %v", got.LastUsedAt, now)
+	}
+	if o, _ := s.Pass(ctx, other.ID); !o.LastUsedAt.Equal(opened.LastUsedAt) {
+		t.Errorf("an unrelated Pass was marked as used at %v", o.LastUsedAt)
+	}
+}
+
+// An offline Pass labeled before anyone opened it still expires.
+func TestLabeledPoolPassExpires(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	now := time.Unix(1_800_000_000, 0)
+	s.SetClock(func() time.Time { return now })
+	pool, err := s.FillPool(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pool[0]
+	if err := s.UpdatePass(ctx, p.ID, "Rita", "", "", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.Pass(ctx, p.ID)
+	if got.Kind != KindInPerson || !got.ExpiresAt.Equal(now.Add(InPersonTTL)) {
+		t.Errorf("labeled pool Pass: kind %s, expires %v", got.Kind, got.ExpiresAt)
+	}
+	// Labeling it again keeps that expiry; a Pass outside the pool may still never expire.
+	if err := s.UpdatePass(ctx, p.ID, "Rita B.", "", "", got.ExpiresAt); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := s.NewPass(ctx, "Bob", "", KindManual, "", time.Time{})
+	if err := s.UpdatePass(ctx, m.ID, "Bob B.", "", "", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Pass(ctx, m.ID); !got.ExpiresAt.IsZero() {
+		t.Errorf("manual Pass got an expiry: %v", got.ExpiresAt)
+	}
+}
+
+// Requests that arrive together issue one Pass per request and no more than
+// PoolSize offline Passes.
+func TestConcurrentActionsAreAtomic(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	tok, _ := s.NewRequest(ctx, &Request{Lang: "en", Name: "Rita", Email: "rita@hire.example", Reason: "project"})
+	v, err := s.VerifyRequest(ctx, tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	approved := 0
+	for range 8 {
+		wg.Add(2)
+		go func() { defer wg.Done(); _, _ = s.FillPool(ctx) }()
+		go func() {
+			defer wg.Done()
+			if _, _, err := s.ApproveRequest(ctx, v.ID); err == nil {
+				mu.Lock()
+				approved++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if pool, _ := s.Pool(ctx); len(pool) != PoolSize {
+		t.Errorf("%d offline Passes, want %d", len(pool), PoolSize)
+	}
+	passes, _ := s.Passes(ctx)
+	if approved != 1 || len(passes) != 1 {
+		t.Errorf("approved %d times, %d Passes issued", approved, len(passes))
 	}
 }

@@ -114,19 +114,41 @@ func (s *Store) ApproveRequest(ctx context.Context, id int64) (*Request, *Pass, 
 	if err != nil {
 		return nil, nil, err
 	}
+	errDecided := errors.New("only pending requests can be approved")
 	if r.Status != StatusPending {
-		return nil, nil, errors.New("only pending requests can be approved")
+		return nil, nil, errDecided
 	}
 	label := r.Name
 	if r.Company != "" {
 		label += ", " + r.Company
 	}
-	p, err := s.NewPass(ctx, label, r.Company, KindRequest, "Access Request: "+r.Reason, time.Time{})
+	// One transaction that claims the request first: a double tap can't
+	// issue two Passes.
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE requests SET status = ?, decided_at = ?, pass_id = ? WHERE id = ?`,
-		StatusApproved, unix(s.now()), p.ID, id); err != nil {
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE requests SET status = ?, decided_at = ? WHERE id = ? AND status = ?`,
+		StatusApproved, unix(s.now()), id, StatusPending)
+	if err != nil {
+		return nil, nil, err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return nil, nil, errDecided
+	}
+	pid, err := s.insertPass(ctx, tx, label, r.Company, KindRequest, "Access Request: "+r.Reason, time.Time{})
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE requests SET pass_id = ? WHERE id = ?`, pid, id); err != nil {
+		return nil, nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	p, err := s.Pass(ctx, pid)
+	if err != nil {
 		return nil, nil, err
 	}
 	r, err = s.Request(ctx, id)
@@ -148,7 +170,7 @@ func (s *Store) RecentRequestsFrom(ctx context.Context, email string, since time
 }
 
 // DueReminders returns pending requests older than ReminderAfter that have
-// not been reminded about, and marks them reminded.
+// not been reminded about. MarkReminded marks them once the reminder is out.
 func (s *Store) DueReminders(ctx context.Context) ([]*Request, error) {
 	cutoff := unix(s.now().Add(-ReminderAfter))
 	rows, err := s.db.QueryContext(ctx, `SELECT `+requestCols+` FROM requests WHERE status = ? AND verified_at < ? AND reminded_at IS NULL`, StatusPending, cutoff)
@@ -165,12 +187,17 @@ func (s *Store) DueReminders(ctx context.Context) ([]*Request, error) {
 		out = append(out, r)
 	}
 	rows.Close()
-	for _, r := range out {
+	return out, rows.Err()
+}
+
+// MarkReminded records that the Owner was reminded about these requests.
+func (s *Store) MarkReminded(ctx context.Context, reqs []*Request) error {
+	for _, r := range reqs {
 		if _, err := s.db.ExecContext(ctx, `UPDATE requests SET reminded_at = ? WHERE id = ?`, unix(s.now()), r.ID); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // Message is a note sent through the contact form.
@@ -219,9 +246,10 @@ func (s *Store) Messages(ctx context.Context) ([]*Message, error) {
 	return out, rows.Err()
 }
 
-// MarkMessagesRead marks all Messages read.
-func (s *Store) MarkMessagesRead(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE messages SET read_at = ? WHERE read_at IS NULL`, unix(s.now()))
+// MarkMessagesRead marks the Messages up to id read: the ones the Owner has
+// seen, not one that came in meanwhile.
+func (s *Store) MarkMessagesRead(ctx context.Context, upTo int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE messages SET read_at = ? WHERE read_at IS NULL AND id <= ?`, unix(s.now()), upTo)
 	return err
 }
 

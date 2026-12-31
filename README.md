@@ -4,7 +4,7 @@ A self-hosted digital business card with tiered access.
 
 - **Card**: a public, minimal page about one person, at their own address, in several languages.
 - **Owner app** (`/owner/`): an installable PWA, signed in with passkeys only. It shows the Contact Card and the Card link as QR codes, and works offline.
-- **Full** tier: contact details and the CV (also as PDF), only for holders of a **Pass**. A Pass is a personal, revocable link (`/p/…`), labelled by the Owner. Every device and visit is logged.
+- **Full** tier: contact details and the CV (a page, or the PDF if there is one), only for holders of a **Pass**. A Pass is a personal, revocable link (`/p/…`), labeled by the Owner. Every device and visit is logged.
 - **Terms** (optional): a short agreement of your own that visitors accept before a Pass opens anything, with proof of who agreed to which wording. See [docs/content-format.md](docs/content-format.md#terms).
 - **Access Requests**: visitors ask for Full access with a reason, name, company and email. The email is confirmed by magic link; the Owner approves in the app, which emails a Pass. A decline sends nothing.
 - **Messages**: a "talk to the developer" contact form, and a privacy page.
@@ -16,7 +16,7 @@ A self-hosted digital business card with tiered access.
 - **Backups**: a copy of the database every day, the last 14 kept. See [Backups](#backups).
 - **Extras**: a place for anything personal. Put your own static pages next to your content, and the Card links to them, for everyone or for Pass holders only. Personal content belongs in a private repository of your own; this one holds only the engine and a small example. See [docs/extras.md](docs/extras.md).
 
-Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript; the Owner app runs only its own.
+Go and SQLite in a single binary. No third-party scripts, fonts or trackers. Public pages run no JavaScript, except a small spam check of their own on the request and contact forms; the Owner app and extras run only their own.
 
 ## Run the example
 
@@ -25,7 +25,7 @@ docker build -t passcard .
 docker run --rm -p 127.0.0.1:8080:8080 -e PASSCARD_BASE_URL=http://localhost:8080 \
   -v "$PWD/example/content:/content:ro" -v passcard-data:/data passcard
 # open http://localhost:8080
-# Owner app: http://localhost:8080/owner/, setup code in the logs' file:
+# Owner app: http://localhost:8080/owner/; the setup code is in the data volume:
 docker run --rm -v passcard-data:/data alpine cat /data/setup-code.txt
 ```
 
@@ -67,7 +67,7 @@ There are no passwords. On first start the server writes a one-time **setup code
 ## Passes
 
 - Create Passes in the Owner app: manual, *in person* (expires 30 days after creation), or *application* (never expires; revoke by hand). The Pass page shows the link and QR, its devices and its log. A Pass can also name a company, which [extras](docs/extras.md#who-is-looking) can show.
-- **Offline Passes**: the app keeps 5 unlabelled Passes ready. A Contact Card with *Include Pass* uses the first one. A pooled Pass leaves the pool on first use and then lasts 30 days; label it afterwards.
+- **Offline Passes**: the app keeps 5 unlabeled Passes ready. A Contact Card with *Include Pass* uses the first one. A pooled Pass leaves the pool on first use (or when you label it) and then lasts 30 days; label it afterwards.
 - Opening a Pass link sets a device cookie (HttpOnly, Secure, SameSite=Lax). Full is checked on every request, so revoking or expiry takes effect immediately.
 - Pass tokens are stored so the Owner can show the QR again. Protect the data volume like any other secret.
 
@@ -83,7 +83,7 @@ To restore, stop the server, delete `passcard.sqlite3-wal` and `passcard.sqlite3
 
 ## Security
 
-- Strict CSP: `default-src 'none'`, same-origin styles and images only. No scripts on public pages; the Owner app allows only its own same-origin script.
+- Strict CSP: `default-src 'none'`, same-origin styles and images only. No scripts on public pages except the forms' own spam check; the Owner app allows only its own same-origin script.
 - Owner: passkeys only, with user verification. Session tokens are stored hashed; cookies are `__Host-`, HttpOnly, Secure and SameSite=Strict. State changes require a same-origin `Origin`. Setup, recovery and passkey attempts are rate-limited per IP.
 - Tests fail if a page loads anything from another origin, contains a `<script>`, or shows Full-only content.
 - The container image is `scratch` with a non-root user. Run it with a read-only root filesystem.

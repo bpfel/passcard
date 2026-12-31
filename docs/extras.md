@@ -41,7 +41,7 @@ const lang = location.pathname.split("/")[1];
 ```
 
 `../../` leads back to the Card. Without a Pass, a non-public extra leads to the
-access request form. File names starting with a dot are not served.
+Access Request form. File names starting with a dot are not served.
 
 ## What an extra may do
 
@@ -50,10 +50,15 @@ access request form. File names starting with a dot are not served.
 - Load only its own files. Nothing from other sites, and nothing from the rest
   of your card.
 - Use `localStorage`. Choose a prefix for your keys.
-- Not submit forms, open windows or frame pages. This keeps it away from the
-  Owner app.
+- Not submit forms, open windows or frame pages.
 
-Only add code you trust: it runs on your card's own address.
+**Extras are trusted code.** passcard assumes that whoever sets up the card also
+writes or chooses its extras, so they are one and the same Owner. An extra runs
+on the card's own address, the same as the Owner app: its script could read
+what that app keeps on the device (for example the offline copies of Passes and
+the Contact Card) and send it off by navigating away. The rules above stop
+mistakes, not a hostile extra. Only add code you have read, including any
+library you bundle with it.
 
 ## Logging
 
@@ -78,5 +83,5 @@ const { label, company } = await (await fetch("visitor")).json();   // both "" w
 
 The label is the one you gave the Pass in the Owner app, which the visitor also
 sees on the Card. The company has its own field there and is empty unless you
-fill it in. A Pass from an access request is labelled "Name, Company", and its
+fill it in. A Pass from an Access Request is labeled "Name, Company", and its
 company is what the visitor typed. Set both with `textContent`, never as HTML.

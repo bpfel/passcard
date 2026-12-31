@@ -310,7 +310,8 @@ type pageData struct {
 	Name      string
 	Page      string
 	Terms     bool        // there are terms to agree to
-	Holder    string      // label of the Pass in use, on Full pages
+	Holder    bool        // a Pass holder is looking
+	HolderFor string      // the Pass's label, if it has one, for the banner
 	Extras    []extraLink // buttons on the Card
 	CVExtra   *extraLink  // the Owner's own interactive CV, on Full pages
 	LangLinks []langLink
@@ -325,33 +326,35 @@ type langLink struct {
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any) {
-	s.renderWith(w, r, status, page, lang, suffix, body, "")
+	s.renderWith(w, r, status, page, lang, suffix, body, nil)
 }
 
 // renderEither shows a page anyone may read. Pass holders keep their banner
 // and links on it.
 func (s *Server) renderEither(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any) {
 	w.Header().Set("Vary", "Cookie")
-	label := ""
-	if h := s.holder(r); h != nil {
-		label = h.Pass.DisplayLabel()
+	h := s.holder(r)
+	if h != nil {
 		w.Header().Set("Cache-Control", "private, no-store")
 	}
-	s.renderWith(w, r, status, page, lang, suffix, body, label)
+	s.renderWith(w, r, status, page, lang, suffix, body, h)
 }
 
-func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any, holder string) {
+func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, page, lang, suffix string, body any, h *store.Holder) {
 	data := pageData{
-		Holder:  holder,
+		Holder:  h != nil,
 		Terms:   s.profile.Terms != nil,
 		Lang:    lang,
 		T:       ui[lang],
 		Name:    s.profile.Owner.Name,
 		Page:    strings.TrimSuffix(page, "_full"),
 		Links:   s.profile.Links,
-		Extras:  s.extraLinks(lang, holder != ""),
-		CVExtra: s.cvExtra(lang, holder != ""),
+		Extras:  s.extraLinks(lang, h != nil),
+		CVExtra: s.cvExtra(lang, h != nil),
 		Body:    body,
+	}
+	if h != nil {
+		data.HolderFor = strings.TrimSpace(h.Pass.Label)
 	}
 	if len(s.profile.Languages) > 1 {
 		for _, l := range s.profile.Languages {
@@ -369,15 +372,15 @@ func (s *Server) renderWith(w http.ResponseWriter, r *http.Request, status int, 
 		return
 	}
 	if r.Method == http.MethodGet && status == http.StatusOK {
-		s.countView(r, data.Page, lang, holder != "")
+		s.countView(r, data.Page, lang, h != nil)
 	}
-	h := w.Header()
-	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Length", strconv.Itoa(buf.Len()))
-	if h.Get("Cache-Control") == "" {
-		h.Set("Cache-Control", "no-cache")
+	hd := w.Header()
+	hd.Set("Content-Type", "text/html; charset=utf-8")
+	hd.Set("Content-Length", strconv.Itoa(buf.Len()))
+	if hd.Get("Cache-Control") == "" {
+		hd.Set("Cache-Control", "no-cache")
 	}
-	h.Set("Content-Language", lang)
+	hd.Set("Content-Language", lang)
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(buf.Bytes())

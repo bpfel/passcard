@@ -349,3 +349,20 @@ func TestNewPassKeepsInputOnError(t *testing.T) {
 		}
 	}
 }
+
+// An offline Pass opened before the Owner labels it shows no internal name.
+func TestUnlabeledPassBanner(t *testing.T) {
+	s := newTestSite(t)
+	h := s.Handler()
+	pool, err := s.store.FillPool(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := openPassLink(t, h, pool[0], testUA)
+	for path, want := range map[string]string{"/en/": ">Full view</p>", "/de/": ">Vollansicht</p>"} {
+		body := do(t, h, "GET", path, nil, withCookie(c)).Body.String()
+		if !strings.Contains(body, want) || strings.Contains(body, "Pass #") {
+			t.Errorf("%s: banner should read %q without an internal name", path, want)
+		}
+	}
+}

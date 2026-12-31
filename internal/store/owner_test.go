@@ -194,3 +194,25 @@ func TestRevokePool(t *testing.T) {
 		t.Error("the pool was not refilled")
 	}
 }
+
+// After a recovery only the new passkey works; the Owner is never without one.
+func TestRecoveryReplacesPasskeys(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	for _, id := range []string{"laptop", "lost phone"} {
+		if err := s.AddOwnerCredential(ctx, id, &webauthn.Credential{ID: []byte(id)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old, _ := s.NewOwnerSession(ctx, []byte("laptop"), "laptop")
+	if err := s.ReplaceOwnerCredentials(ctx, "new phone", &webauthn.Credential{ID: []byte("new phone")}); err != nil {
+		t.Fatal(err)
+	}
+	creds, _ := s.OwnerCredentials(ctx)
+	if len(creds) != 1 || string(creds[0].Credential.ID) != "new phone" {
+		t.Errorf("passkeys after recovery: %+v", creds)
+	}
+	if ok, _ := s.ValidOwnerSession(ctx, old); ok {
+		t.Error("a session from before the recovery still works")
+	}
+}

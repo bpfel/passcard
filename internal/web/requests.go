@@ -260,11 +260,11 @@ func (s *Server) langOr(lang string) string {
 // renderContact shows the contact form, for Pass holders with the Owner's
 // contact details beside it.
 func (s *Server) renderContact(w http.ResponseWriter, r *http.Request, status int, lang string, f formPage) {
-	label := ""
-	if h := s.holder(r); h != nil {
-		label, f.Contact = h.Pass.DisplayLabel(), full.NewContact(s.profile)
+	h := s.holder(r)
+	if h != nil {
+		f.Contact = full.NewContact(s.profile)
 	}
-	s.renderWith(w, r, status, "contact", lang, "/contact", f, label)
+	s.renderWith(w, r, status, "contact", lang, "/contact", f, h)
 }
 
 func (s *Server) contactForm(lang string) http.HandlerFunc {

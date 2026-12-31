@@ -403,7 +403,7 @@ func (s *Server) apiLoginFinish(w http.ResponseWriter, r *http.Request) {
 }
 
 // Registering needs a signed-in Owner (adding a passkey) or a one-time
-// enrolment grant from the setup code or a recovery code.
+// enrollment grant from the setup code or a recovery code.
 func (s *Server) mayRegister(r *http.Request) bool {
 	return s.isOwner(r) || s.enrolled(r)
 }
@@ -468,7 +468,11 @@ func (s *Server) apiRegisterFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	first := len(u.creds) == 0
 	name := deviceName(r.UserAgent())
-	if err := s.store.AddOwnerCredential(r.Context(), name, cred); err != nil {
+	add := s.store.AddOwnerCredential
+	if !wasOwner && !first { // a recovery: the passkeys from before stop working
+		add = s.store.ReplaceOwnerCredentials
+	}
+	if err := add(r.Context(), name, cred); err != nil {
 		s.failJSON(w, err)
 		return
 	}
@@ -507,7 +511,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, credentialID []b
 	return tok, nil
 }
 
-// deviceName gives a passkey a recognisable default name.
+// deviceName gives a passkey a recognizable default name.
 func deviceName(ua string) string {
 	switch {
 	case strings.Contains(ua, "Android"):
