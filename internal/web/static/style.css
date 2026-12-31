@@ -1,4 +1,4 @@
-/* passcard: teal and foam, one warm colour for the main button,
+/* passcard: teal and foam, one warm color for the main button,
    one typeface, automatic light/dark.
    IBM Plex (SIL Open Font License, see plex-license.txt), served from here.
    Two weights: 400 and 600. Plex Mono only for codes and links to copy. */
@@ -253,7 +253,7 @@ footer .icon:hover { color: var(--accent); }
   a { color: inherit; text-decoration: none; }
 }
 
-/* ---- Owner app: the same colours and cards, no effects. Phones get the
+/* ---- Owner app: the same colors and cards, no effects. Phones get the
    sections as a bar at the thumb, wider screens as a line on top. ---- */
 .owner { --width: 46rem; }
 .owner main { padding-top: 1.5rem; padding-bottom: 7rem; }

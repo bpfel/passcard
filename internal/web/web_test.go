@@ -58,9 +58,9 @@ func TestPagesRender(t *testing.T) {
 	s.profile.CVPDFBytes = nil // the CV as a page
 	pub, h := s.Handler(), asHolder(t, s)
 	want := map[string][]string{
-		"/en/":   {"Jane Doe", "Lead Systems Engineer", "Sep 2019 – today", `href="/de/"`, `aria-label="GitHub"`, `aria-label="LinkedIn"`},
+		"/en/":   {"Jane Doe", "Lead Systems Engineer", "Sep 2019 – present", `href="/de/"`, `aria-label="GitHub"`, `aria-label="LinkedIn"`},
 		"/de/":   {"Leitende Systemingenieurin bei Example Corp", "Sept. 2019 – heute", `lang="de"`},
-		"/en/cv": {"Experience", "Apr 2023 – today", "Sep 2019 – Mar 2023", "Modelled and tuned", "2017 – 2019"},
+		"/en/cv": {"Experience", "Apr 2023 – present", "Sep 2019 – Mar 2023", "Modeled and tuned", "2017 – 2019"},
 		"/de/cv": {"Berufserfahrung", "Sept. 2019 – März 2023", `href="/en/cv"`},
 	}
 	for path, needles := range want {

@@ -17,12 +17,12 @@ func TestPeriod(t *testing.T) {
 		lang string
 		want string
 	}{
-		{"2025-02", nil, "en", "Feb 2025 – today"},
+		{"2025-02", nil, "en", "Feb 2025 – present"},
 		{"2025-02", nil, "de", "Feb. 2025 – heute"},
 		{"2019-09", to("2023-03"), "de", "Sept. 2019 – März 2023"},
 		{"2014", to("2018"), "en", "2014 – 2018"},
 		{"2020", to("2020"), "en", "2020"},
-		{"2020-05", nil, "xx", "May 2020 – today"},
+		{"2020-05", nil, "xx", "May 2020 – present"},
 	}
 	for _, c := range cases {
 		if got := Period(ym(c.from), c.to, c.lang); got != c.want {

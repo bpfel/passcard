@@ -118,7 +118,7 @@ var months = map[string][12]string{
 	"de": {"Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."},
 }
 
-var ongoing = map[string]string{"en": "today", "de": "heute"}
+var ongoing = map[string]string{"en": "present", "de": "heute"}
 
 // Period formats a CV date range, e.g. "Feb 2025 – today".
 func Period(from content.YearMonth, to *content.YearMonth, lang string) string {

@@ -236,14 +236,14 @@ func TestContactMessage(t *testing.T) {
 	}
 	auth := signedIn(t, s)
 	home := do(t, h, "GET", "/owner/", nil, auth).Body.String()
-	if !strings.Contains(home, "1 unread messages") {
+	if !strings.Contains(home, "Unread messages: 1") {
 		t.Error("home lacks unread count")
 	}
 	inbox := do(t, h, "GET", "/owner/inbox", nil, auth).Body.String()
 	if !strings.Contains(inbox, "Nice &lt;b&gt;site&lt;/b&gt;!") {
 		t.Error("message not shown escaped")
 	}
-	if !strings.Contains(do(t, h, "GET", "/owner/", nil, auth).Body.String(), "0 unread messages") {
+	if !strings.Contains(do(t, h, "GET", "/owner/", nil, auth).Body.String(), "Unread messages: 0") {
 		t.Error("message not marked read")
 	}
 }

@@ -104,7 +104,7 @@ contact:
 ## Tiers
 
 Anyone sees the Card. The CV and contact details need a Pass; without
-one, the CV address leads to the access request form.
+one, the CV address leads to the Access Request form.
 
 Public pages are built from a projection that has no field for Full-only data
 (`internal/public`). The test suite renders every Public page from the example
