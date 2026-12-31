@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bpfel/passcard/internal/config"
@@ -51,23 +52,24 @@ type Server struct {
 	started time.Time
 	assets  map[string]string // file name → URL versioned by content hash, so deploys bust caches
 
-	wa        *webauthn.WebAuthn
-	ceremony  *ttlMap[*webauthn.SessionData] // WebAuthn ceremonies in flight
-	enroll    *ttlMap[bool]                  // one-time grants to register a passkey
-	shownOne  *ttlMap[[]string]              // recovery codes waiting to be shown once
-	authRate  *limiter
-	passRate  *limiter
-	formRate  *limiter
-	mailRate  *limiter // confirmation mails, all visitors together
-	askRate   *limiter // access requests per visitor
-	writeRate *limiter // contact messages per visitor
-	extraRate *limiter
-	extraMux  *http.ServeMux // the Owner's own pages
-	mail      mail.Sender
-	pow       *pow.Checker
-	push      *notify.Notifier
-	notify    notifier // nil means no notifications
-	geo       *geo.DB  // nil: no places in Pass logs
+	wa           *webauthn.WebAuthn
+	ceremony     *ttlMap[*webauthn.SessionData] // WebAuthn ceremonies in flight
+	enroll       *ttlMap[bool]                  // one-time grants to register a passkey
+	untrustedXFF sync.Once                      // logs the first forwarded address that is not trusted
+	shownOne     *ttlMap[[]string]              // recovery codes waiting to be shown once
+	authRate     *limiter
+	passRate     *limiter
+	formRate     *limiter
+	mailRate     *limiter // confirmation mails, all visitors together
+	askRate      *limiter // access requests per visitor
+	writeRate    *limiter // contact messages per visitor
+	extraRate    *limiter
+	extraMux     *http.ServeMux // the Owner's own pages
+	mail         mail.Sender
+	pow          *pow.Checker
+	push         *notify.Notifier
+	notify       notifier // nil means no notifications
+	geo          *geo.DB  // nil: no places in Pass logs
 }
 
 // notifier tells the Owner about events (push, mail).

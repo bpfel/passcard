@@ -155,7 +155,7 @@ func (s *Server) extraEvent(x content.Extra) http.HandlerFunc {
 			return
 		}
 		if h := s.holder(r); h != nil {
-			if !s.extraRate.allow("extra:" + rateKey(r)) {
+			if !s.extraRate.allow("extra:" + s.rateKey(r)) {
 				http.Error(w, "too many events", http.StatusTooManyRequests)
 				return
 			}

@@ -38,6 +38,7 @@ One installation serves one person. There are no accounts or multi-tenancy.
 | `PASSCARD_SMTP_HOST`, `_PORT`, `_USER`, `_PASS`, `_FROM` | port `587` | Outgoing mail (STARTTLS required). Without it, Access Requests are refused. |
 | `PASSCARD_OWNER_EMAIL` | | Where reminders about waiting requests go. Empty: no reminders. |
 | `PASSCARD_GEOIP_DB` | | Optional MaxMind-format database (GeoLite2 or DB-IP Lite, city or country) for rough places in Pass logs. Looked up locally only. |
+| `PASSCARD_PROXY_SECRET` | | Recommended. A random value your reverse proxy sends in `X-Passcard-Proxy` (Caddy: `header_up X-Passcard-Proxy <value>`). Only requests that carry it may give the visitor's address in `X-Forwarded-For`, which rate limits and Pass logs use. Unset: `X-Forwarded-For` is trusted from loopback and private addresses. A forwarded address that isn't trusted is logged once. |
 | `PASSCARD_DEV` | | `1` logs mail instead of sending it when no SMTP server is set. |
 
 ## Owner sign-in

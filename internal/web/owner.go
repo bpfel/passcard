@@ -193,7 +193,7 @@ func (s *Server) ownerSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ownerSetupPost(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(r) || !s.authRate.allow("setup:"+rateKey(r)) {
+	if !s.sameOrigin(r) || !s.authRate.allow("setup:"+s.rateKey(r)) {
 		http.Error(w, "too many attempts, wait a minute", http.StatusTooManyRequests)
 		return
 	}
@@ -215,7 +215,7 @@ func (s *Server) ownerRecover(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ownerRecoverPost(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(r) || !s.authRate.allow("recover:"+rateKey(r)) {
+	if !s.sameOrigin(r) || !s.authRate.allow("recover:"+s.rateKey(r)) {
 		http.Error(w, "too many attempts, wait a minute", http.StatusTooManyRequests)
 		return
 	}
@@ -327,7 +327,7 @@ func (s *Server) apiGuard(w http.ResponseWriter, r *http.Request) bool {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin request refused"})
 		return false
 	}
-	if !s.authRate.allow("webauthn:" + rateKey(r)) {
+	if !s.authRate.allow("webauthn:" + s.rateKey(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, wait a minute"})
 		return false
 	}

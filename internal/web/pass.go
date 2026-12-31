@@ -43,7 +43,7 @@ func (s *Server) device(r *http.Request) *store.Holder {
 }
 
 func (s *Server) record(r *http.Request, h *store.Holder, kind, detail string) {
-	if err := s.store.Record(r.Context(), h, kind, r.URL.Path, detail, s.geo.Place(clientIP(r))); err != nil {
+	if err := s.store.Record(r.Context(), h, kind, r.URL.Path, detail, s.geo.Place(s.clientIP(r))); err != nil {
 		s.log.Error("record", "err", err)
 	}
 	// An application Pass coming back after a while is worth knowing about.
@@ -60,7 +60,7 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	lang := s.queryLang(r, negotiate(r.Header.Get("Accept-Language"), s.profile.Languages))
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer") // never leak the token onwards
-	if !s.passRate.allow("open:" + rateKey(r)) {
+	if !s.passRate.allow("open:" + s.rateKey(r)) {
 		http.Error(w, ui[lang]["err_rate"], http.StatusTooManyRequests)
 		return
 	}
@@ -103,7 +103,7 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
 		return
 	}
-	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)), a)
+	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(s.clientIP(r)), a)
 	if errors.Is(err, store.ErrTooMany) {
 		http.Error(w, ui[lang]["err_rate"], http.StatusTooManyRequests)
 		return
@@ -129,7 +129,7 @@ func (s *Server) onPassOpened(r *http.Request, v *store.Visit) {
 // where describes the visitor's device and rough place for a notification.
 func (s *Server) where(r *http.Request) string {
 	w := describeAgent(r.UserAgent())
-	if p := s.geo.Place(clientIP(r)); p != "" {
+	if p := s.geo.Place(s.clientIP(r)); p != "" {
 		w += ", " + p
 	}
 	return w

@@ -6,6 +6,7 @@
 //	PASSCARD_CONTENT    content directory (default /content)
 //	PASSCARD_DATA       data directory for the database (default /data)
 //	PASSCARD_LISTEN     listen address (default :8080)
+//	PASSCARD_PROXY_SECRET  shared with the reverse proxy (X-Passcard-Proxy), see READMORE.md
 //
 // See READMORE.md for mail, push and GeoIP settings.
 //

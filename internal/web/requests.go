@@ -53,7 +53,7 @@ func (s *Server) requestRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) powChallenge(w http.ResponseWriter, r *http.Request) {
-	if !s.formRate.allow("pow:" + rateKey(r)) {
+	if !s.formRate.allow("pow:" + s.rateKey(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "slow down"})
 		return
 	}
@@ -101,7 +101,7 @@ func (s *Server) screen(r *http.Request, lang string) (msg string, spam bool) {
 	if r.PostFormValue("website") != "" { // honeypot: only bots fill it
 		return "", true
 	}
-	if !s.formRate.allow("form:" + rateKey(r)) {
+	if !s.formRate.allow("form:" + s.rateKey(r)) {
 		return ui[lang]["err_rate"], false
 	}
 	if err := s.pow.Verify(r.PostFormValue("pow")); err != nil {
@@ -178,7 +178,7 @@ func (s *Server) requestSubmit(lang string) http.HandlerFunc {
 			return
 		}
 		// One visitor must not use up the mails for everyone.
-		if !s.askRate.allow("ask:" + rateKey(r)) {
+		if !s.askRate.allow("ask:" + s.rateKey(r)) {
 			fail(ui[lang]["err_rate"])
 			return
 		}
@@ -299,7 +299,7 @@ func (s *Server) contactSubmit(lang string) http.HandlerFunc {
 			s.renderContact(w, r, http.StatusBadRequest, lang, f)
 			return
 		}
-		if !s.writeRate.allow("write:" + rateKey(r)) {
+		if !s.writeRate.allow("write:" + s.rateKey(r)) {
 			fail(ui[lang]["err_unavailable"])
 			return
 		}
