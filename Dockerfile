@@ -1,7 +1,7 @@
 # Build: docker build -t passcard .
 # Run:   docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD/example/content:/content:ro" -v passcard-data:/data passcard
 FROM golang:1.27-alpine AS build
-# Honour the toolchain pinned in go.mod (security fixes) even if the base image is older.
+# Honor the toolchain pinned in go.mod (security fixes) even if the base image is older.
 ENV GOTOOLCHAIN=auto
 WORKDIR /src
 COPY go.mod go.sum ./

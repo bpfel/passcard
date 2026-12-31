@@ -55,11 +55,13 @@ func (s *Server) ownerInbox(w http.ResponseWriter, r *http.Request) {
 	for _, q := range reqs {
 		page.Requests = append(page.Requests, requestRow{q, ui["en"]["reason_"+q.Reason], ago(s.store.Now(), q.CreatedAt)})
 	}
+	var newest int64
 	for _, m := range msgs {
 		page.Messages = append(page.Messages, messageRow{m, ago(s.store.Now(), m.CreatedAt), m.ReadAt.IsZero()})
+		newest = max(newest, m.ID)
 	}
 	s.renderOwner(w, r, http.StatusOK, "owner_inbox", "Inbox", page)
-	_ = s.store.MarkMessagesRead(r.Context()) // shown once, now read
+	_ = s.store.MarkMessagesRead(r.Context(), newest) // shown once, now read
 }
 
 func (s *Server) requestFromPath(w http.ResponseWriter, r *http.Request) *store.Request {

@@ -31,7 +31,7 @@ const (
 // ErrTooMany is returned when a Pass was opened on too many devices today.
 var ErrTooMany = errors.New("too many new devices today")
 
-// PoolSize is how many unlabelled Passes the Owner app keeps ready offline.
+// PoolSize is how many unlabeled Passes the Owner app keeps ready offline.
 const PoolSize = 5
 
 // ErrNotFound is returned for unknown ids.
@@ -77,7 +77,7 @@ func (p *Pass) DisplayLabel() string {
 	if strings.TrimSpace(p.Label) != "" {
 		return p.Label
 	}
-	return "Unlabelled Pass #" + strconv.FormatInt(p.ID, 10)
+	return "Unlabeled Pass #" + strconv.FormatInt(p.ID, 10)
 }
 
 const passCols = `p.id, p.token, p.label, p.company, p.kind, p.note, p.created_at, p.expires_at, p.revoked_at, p.first_used_at, p.last_used_at,
@@ -100,18 +100,29 @@ func scanPass(row interface{ Scan(...any) error }) (*Pass, error) {
 
 // NewPass issues a Pass. A zero expiry means it never expires.
 func (s *Store) NewPass(ctx context.Context, label, company, kind, note string, expires time.Time) (*Pass, error) {
-	tok := Token(18)
+	id, err := s.insertPass(ctx, s.db, label, company, kind, note, expires)
+	if err != nil {
+		return nil, err
+	}
+	return s.Pass(ctx, id)
+}
+
+// execer is a database or a transaction.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func (s *Store) insertPass(ctx context.Context, db execer, label, company, kind, note string, expires time.Time) (int64, error) {
 	var exp any
 	if !expires.IsZero() {
 		exp = unix(expires)
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO passes (token, label, company, kind, note, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		tok, strings.TrimSpace(label), strings.TrimSpace(company), kind, strings.TrimSpace(note), unix(s.now()), exp)
+	res, err := db.ExecContext(ctx, `INSERT INTO passes (token, label, company, kind, note, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		Token(18), strings.TrimSpace(label), strings.TrimSpace(company), kind, strings.TrimSpace(note), unix(s.now()), exp)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	id, _ := res.LastInsertId()
-	return s.Pass(ctx, id)
+	return res.LastInsertId()
 }
 
 // Pass loads one Pass by id.
@@ -154,20 +165,27 @@ func (s *Store) queryPasses(ctx context.Context, q string, args ...any) ([]*Pass
 	return out, rows.Err()
 }
 
-// FillPool tops the offline pool up to PoolSize.
+// FillPool tops the offline pool up to PoolSize. Counting and topping up are
+// one transaction, so requests arriving together can't overfill it.
 func (s *Store) FillPool(ctx context.Context) ([]*Pass, error) {
-	pool, err := s.Pool(ctx)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	for len(pool) < PoolSize {
-		p, err := s.NewPass(ctx, "", "", KindPool, "", time.Time{})
-		if err != nil {
+	defer tx.Rollback()
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM passes WHERE kind = ? AND revoked_at IS NULL`, KindPool).Scan(&n); err != nil {
+		return nil, err
+	}
+	for ; n < PoolSize; n++ {
+		if _, err := s.insertPass(ctx, tx, "", "", KindPool, "", time.Time{}); err != nil {
 			return nil, err
 		}
-		pool = append(pool, p)
 	}
-	return pool, nil
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return s.Pool(ctx)
 }
 
 // RevokePool revokes every pre-issued Pass that nobody has used yet.
@@ -176,16 +194,22 @@ func (s *Store) RevokePool(ctx context.Context) error {
 	return err
 }
 
-// UpdatePass changes label, company, note and expiry. Labelling a pooled Pass takes
-// it out of the pool as an in-person Pass.
+// UpdatePass changes label, company, note and expiry. Labeling a pooled Pass takes
+// it out of the pool as an in-person Pass; without an expiry of its own it then
+// lasts InPersonTTL from now, as if it had been opened.
 func (s *Store) UpdatePass(ctx context.Context, id int64, label, company, note string, expires time.Time) error {
 	var exp any
 	if !expires.IsZero() {
 		exp = unix(expires)
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE passes SET label = ?, company = ?, note = ?, expires_at = ?,
+	label = strings.TrimSpace(label)
+	// SET expressions see the row as it was, so kind here is the old kind.
+	res, err := s.db.ExecContext(ctx, `UPDATE passes SET label = ?, company = ?, note = ?,
+		expires_at = CASE WHEN kind = ? AND ? != '' AND ? IS NULL THEN ? ELSE ? END,
 		kind = CASE WHEN kind = ? AND ? != '' THEN ? ELSE kind END WHERE id = ?`,
-		strings.TrimSpace(label), strings.TrimSpace(company), strings.TrimSpace(note), exp, KindPool, strings.TrimSpace(label), KindInPerson, id)
+		label, strings.TrimSpace(company), strings.TrimSpace(note),
+		KindPool, label, exp, unix(s.now().Add(InPersonTTL)), exp,
+		KindPool, label, KindInPerson, id)
 	if err != nil {
 		return err
 	}
@@ -313,7 +337,12 @@ func (s *Store) Record(ctx context.Context, h *Holder, kind, path, detail, place
 		h.Pass.ID, now-86400, MaxEventsPerDay); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE devices SET last_seen = ? WHERE id = ?; UPDATE passes SET last_used_at = ? WHERE id = ?`, now, h.DeviceID, now, h.Pass.ID)
+	// Two calls: in one multi-statement Exec the driver binds the first two
+	// arguments to both statements.
+	if _, err := s.db.ExecContext(ctx, `UPDATE devices SET last_seen = ? WHERE id = ?`, now, h.DeviceID); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE passes SET last_used_at = ? WHERE id = ?`, now, h.Pass.ID)
 	return err
 }
 

@@ -67,6 +67,32 @@ func (s *Store) AddOwnerCredential(ctx context.Context, name string, c *webauthn
 	return err
 }
 
+// ReplaceOwnerCredentials stores the passkey made after a recovery and, in the
+// same step, removes every other one with its sessions and notifications: a
+// lost device's passkey must not keep working. There is never a moment
+// without a passkey, so setup can't be reopened.
+func (s *Store) ReplaceOwnerCredentials(ctx context.Context, name string, c *webauthn.Credential) error {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{`DELETE FROM owner_credentials`, `DELETE FROM owner_sessions`, `DELETE FROM push_subscriptions`} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO owner_credentials (id, data, name, created_at) VALUES (?, ?, ?, ?)`,
+		c.ID, string(data), name, unix(s.now())); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // UpdateOwnerCredential stores the sign counter and flags after a login.
 func (s *Store) UpdateOwnerCredential(ctx context.Context, c *webauthn.Credential) error {
 	data, err := json.Marshal(c)

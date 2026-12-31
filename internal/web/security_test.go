@@ -112,15 +112,52 @@ func TestLimiterIsBounded(t *testing.T) {
 }
 
 func TestRateKeyGroupsIPv6(t *testing.T) {
+	s := newTestSite(t)
 	key := func(addr string) string {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.RemoteAddr = addr
-		return rateKey(r)
+		return s.rateKey(r)
 	}
 	if key("[2001:db8:1:2::1]:1") != key("[2001:db8:1:2:ffff::9]:1") || key("[2001:db8:1:2::1]:1") == key("[2001:db8:1:3::1]:1") {
 		t.Error("IPv6 addresses of one network must share a limit")
 	}
 	if key("203.0.113.1:1") == key("203.0.113.2:1") {
 		t.Error("IPv4 addresses must not share a limit")
+	}
+}
+
+// Only a request through the proxy may name the visitor's address.
+func TestForwardedAddress(t *testing.T) {
+	s := newTestSite(t)
+	ip := func(peer, xff, secret string) string {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = peer + ":1234"
+		if xff != "" {
+			r.Header.Set("X-Forwarded-For", xff)
+		}
+		if secret != "" {
+			r.Header.Set(proxyHeader, secret)
+		}
+		return s.clientIP(r)
+	}
+	// Without a secret: trusted from private addresses only.
+	if got := ip("172.18.0.1", "6.6.6.6, 203.0.113.7", ""); got != "203.0.113.7" {
+		t.Errorf("from the Docker gateway: %s", got)
+	}
+	if got := ip("198.51.100.1", "203.0.113.7", ""); got != "198.51.100.1" {
+		t.Errorf("a public peer named its own address: %s", got)
+	}
+	// With a secret: only requests that carry it, from wherever they come.
+	s.cfg.ProxySecret = "s3cret"
+	if got := ip("10.99.0.1", "203.0.113.7", "s3cret"); got != "203.0.113.7" {
+		t.Errorf("through the proxy on another network: %s", got)
+	}
+	for _, wrong := range []string{"", "guess"} {
+		if got := ip("172.18.0.1", "203.0.113.7", wrong); got != "172.18.0.1" {
+			t.Errorf("secret %q let a forwarded address through: %s", wrong, got)
+		}
+	}
+	if got := ip("172.18.0.1", "", "s3cret"); got != "172.18.0.1" {
+		t.Errorf("no forwarded address: %s", got)
 	}
 }

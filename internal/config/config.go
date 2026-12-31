@@ -22,6 +22,10 @@ type Config struct {
 	SMTP       SMTP
 	OwnerEmail string // where reminders go; empty disables them
 	GeoIPDB    string // optional MaxMind-format city or country database
+	// ProxySecret, if set, is what the reverse proxy sends in X-Passcard-Proxy;
+	// only requests that carry it may name the visitor's address in
+	// X-Forwarded-For.
+	ProxySecret string
 }
 
 // SMTP is the outgoing mail server.
@@ -46,8 +50,9 @@ func FromEnv() (*Config, error) {
 			Pass: os.Getenv("PASSCARD_SMTP_PASS"),
 			From: os.Getenv("PASSCARD_SMTP_FROM"),
 		},
-		OwnerEmail: os.Getenv("PASSCARD_OWNER_EMAIL"),
-		GeoIPDB:    os.Getenv("PASSCARD_GEOIP_DB"),
+		OwnerEmail:  os.Getenv("PASSCARD_OWNER_EMAIL"),
+		GeoIPDB:     os.Getenv("PASSCARD_GEOIP_DB"),
+		ProxySecret: os.Getenv("PASSCARD_PROXY_SECRET"),
 	}
 	u, err := ParseBaseURL(env("PASSCARD_BASE_URL", "http://localhost:8080"))
 	if err != nil {

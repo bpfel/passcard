@@ -5,7 +5,7 @@ Grid file format:
 
     # comments start with '#'
     palette:
-    H #5a3a24        one character, then a colour
+    H #5a3a24        one character, then a color
     S #f2c7a8
     grid:
     ..HHHH..         '.' is transparent; every row must be the same width

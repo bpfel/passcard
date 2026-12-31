@@ -2,6 +2,7 @@ package web
 
 import (
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"net"
@@ -131,30 +132,51 @@ func (l *limiter) allow(key string) bool {
 	return true
 }
 
-// clientIP is the visitor's address. The container is reachable only via the
-// host's reverse proxy, so X-Forwarded-For is trusted only from loopback or
-// private addresses, and its last entry (added by that proxy) is used.
-func clientIP(r *http.Request) string {
+// proxyHeader carries the shared secret from the reverse proxy.
+const proxyHeader = "X-Passcard-Proxy"
+
+// clientIP is the visitor's address: the last entry of X-Forwarded-For, which
+// the reverse proxy adds, if the request came through that proxy; else the
+// address the connection came from.
+//
+// With PASSCARD_PROXY_SECRET set, a request came through the proxy if it
+// carries the secret in X-Passcard-Proxy, wherever it connects from, so
+// changes to Docker's networks don't matter. Without it, X-Forwarded-For is
+// trusted from loopback and private addresses, which in Docker is anything on
+// the host. A forwarded address that is not trusted is logged once, so a proxy
+// that lost its header line shows up in the log.
+func (s *Server) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
 	}
-	ip := net.ParseIP(host)
-	if ip != nil && (ip.IsLoopback() || ip.IsPrivate()) {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			if p := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); p != nil {
-				return p.String()
-			}
-		}
+	xff := r.Header.Get("X-Forwarded-For")
+	if xff == "" {
+		return host
+	}
+	trusted := false
+	if secret := s.cfg.ProxySecret; secret != "" {
+		trusted = subtle.ConstantTimeCompare([]byte(r.Header.Get(proxyHeader)), []byte(secret)) == 1
+	} else if ip := net.ParseIP(host); ip != nil {
+		trusted = ip.IsLoopback() || ip.IsPrivate()
+	}
+	if !trusted {
+		s.untrustedXFF.Do(func() {
+			s.log.Warn("X-Forwarded-For ignored: the request did not come through the configured proxy (check the proxy's header_up line and PASSCARD_PROXY_SECRET); rate limits now count by connecting address", "from", host)
+		})
+		return host
+	}
+	parts := strings.Split(xff, ",")
+	if p := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); p != nil {
+		return p.String()
 	}
 	return host
 }
 
 // rateKey is the address to rate-limit by. One IPv6 customer has a whole /64
 // network, so all of it counts as one.
-func rateKey(r *http.Request) string {
-	host := clientIP(r)
+func (s *Server) rateKey(r *http.Request) string {
+	host := s.clientIP(r)
 	if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
 		return ip.Mask(net.CIDRMask(64, 128)).String()
 	}

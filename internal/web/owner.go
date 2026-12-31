@@ -193,7 +193,7 @@ func (s *Server) ownerSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ownerSetupPost(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(r) || !s.authRate.allow("setup:"+rateKey(r)) {
+	if !s.sameOrigin(r) || !s.authRate.allow("setup:"+s.rateKey(r)) {
 		http.Error(w, "too many attempts, wait a minute", http.StatusTooManyRequests)
 		return
 	}
@@ -215,7 +215,7 @@ func (s *Server) ownerRecover(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ownerRecoverPost(w http.ResponseWriter, r *http.Request) {
-	if !s.sameOrigin(r) || !s.authRate.allow("recover:"+rateKey(r)) {
+	if !s.sameOrigin(r) || !s.authRate.allow("recover:"+s.rateKey(r)) {
 		http.Error(w, "too many attempts, wait a minute", http.StatusTooManyRequests)
 		return
 	}
@@ -327,7 +327,7 @@ func (s *Server) apiGuard(w http.ResponseWriter, r *http.Request) bool {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin request refused"})
 		return false
 	}
-	if !s.authRate.allow("webauthn:" + rateKey(r)) {
+	if !s.authRate.allow("webauthn:" + s.rateKey(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, wait a minute"})
 		return false
 	}
@@ -403,7 +403,7 @@ func (s *Server) apiLoginFinish(w http.ResponseWriter, r *http.Request) {
 }
 
 // Registering needs a signed-in Owner (adding a passkey) or a one-time
-// enrolment grant from the setup code or a recovery code.
+// enrollment grant from the setup code or a recovery code.
 func (s *Server) mayRegister(r *http.Request) bool {
 	return s.isOwner(r) || s.enrolled(r)
 }
@@ -468,7 +468,11 @@ func (s *Server) apiRegisterFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	first := len(u.creds) == 0
 	name := deviceName(r.UserAgent())
-	if err := s.store.AddOwnerCredential(r.Context(), name, cred); err != nil {
+	add := s.store.AddOwnerCredential
+	if !wasOwner && !first { // a recovery: the passkeys from before stop working
+		add = s.store.ReplaceOwnerCredentials
+	}
+	if err := add(r.Context(), name, cred); err != nil {
 		s.failJSON(w, err)
 		return
 	}
@@ -507,7 +511,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, credentialID []b
 	return tok, nil
 }
 
-// deviceName gives a passkey a recognisable default name.
+// deviceName gives a passkey a recognizable default name.
 func deviceName(ua string) string {
 	switch {
 	case strings.Contains(ua, "Android"):

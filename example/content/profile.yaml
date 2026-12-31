@@ -55,7 +55,7 @@ cv:
         from: 2019-09
         to: 2023-03
         summary:
-          en: Modelled and tuned pump controllers from lab measurements.
+          en: Modeled and tuned pump controllers from lab measurements.
           de: Pumpenregler aus Labormessungen modelliert und abgestimmt.
   - title: { en: Education, de: Ausbildung }
     entries:

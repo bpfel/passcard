@@ -1,6 +1,6 @@
 {{define "main"}}
 <ul class="tiles">
-  <li><a href="/owner/inbox"><strong>Inbox{{if or .Body.Pending .Body.Unread}} <span class="badge">{{.Body.Pending}}·{{.Body.Unread}}</span>{{end}}</strong><span>{{.Body.Pending}} requests waiting · {{.Body.Unread}} unread messages</span></a></li>
+  <li><a href="/owner/inbox"><strong>Inbox{{if or .Body.Pending .Body.Unread}} <span class="badge">{{.Body.Pending}}·{{.Body.Unread}}</span>{{end}}</strong><span>Requests waiting: {{.Body.Pending}} · Unread messages: {{.Body.Unread}}</span></a></li>
   <li><a href="/owner/share" data-last-share><strong>Share</strong><span>Contact Card, link, Pass</span></a></li>
   <li><a href="/owner/passes"><strong>Passes</strong><span>{{.Body.ActivePasses}} active · {{.Body.Opened7d}} opened this week</span></a></li>
   <li><a href="/owner/stats"><strong>Stats</strong><span>Visits, referrers, Pass activity</span></a></li>

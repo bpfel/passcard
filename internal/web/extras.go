@@ -1,6 +1,8 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"io/fs"
@@ -62,10 +64,15 @@ func (s *Server) extraRoutes(mux *http.ServeMux) error {
 		if err != nil {
 			return err
 		}
+		version, err := extraVersion(root.FS())
+		if err != nil {
+			return err
+		}
 		for _, lang := range s.profile.Languages {
 			mux.HandleFunc("GET "+extraPath(lang, x.ID)+"{file...}", s.extra(lang, x, root.FS()))
 			mux.HandleFunc("POST "+extraPath(lang, x.ID)+"event", s.extraEvent(x))
 			mux.HandleFunc("GET "+extraPath(lang, x.ID)+"visitor", s.extraVisitor)
+			mux.HandleFunc("GET "+extraPath(lang, x.ID)+"version", extraVersionHandler(version))
 		}
 	}
 	return nil
@@ -138,6 +145,38 @@ func (s *Server) extraVisitor(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// extraVersion is a fingerprint of an extra's files as the server found them
+// at startup: their names and contents. A deploy that changes any file
+// changes it; a restart without changes keeps it.
+func extraVersion(files fs.FS) (string, error) {
+	h := sha256.New()
+	err := fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		f, err := files.Open(name)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		_, _ = io.WriteString(h, name+"\x00")
+		_, err = io.Copy(h, f)
+		return err
+	})
+	return hex.EncodeToString(h.Sum(nil)[:8]), err
+}
+
+// extraVersionHandler lets an open extra ask whether it is still current, so
+// it can offer to reload after a deploy. See docs/extras.md.
+func extraVersionHandler(version string) http.HandlerFunc {
+	body := []byte(`{"version":"` + version + `"}` + "\n")
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(body)
+	}
+}
+
 var extraEventName = regexp.MustCompile(`^[a-z0-9][a-z0-9:_-]{0,59}$`)
 
 // extraEvent lets an extra add a line to the log of the visitor's Pass, such
@@ -155,7 +194,7 @@ func (s *Server) extraEvent(x content.Extra) http.HandlerFunc {
 			return
 		}
 		if h := s.holder(r); h != nil {
-			if !s.extraRate.allow("extra:" + rateKey(r)) {
+			if !s.extraRate.allow("extra:" + s.rateKey(r)) {
 				http.Error(w, "too many events", http.StatusTooManyRequests)
 				return
 			}

@@ -81,7 +81,7 @@ document.addEventListener("click", (e) => {
   if (!window.PublicKeyCredential) { showError("This browser does not support passkeys."); return; }
   btn.disabled = true;
   (btn.dataset.passkey === "login" ? login() : register())
-    .catch((err) => showError(err.name === "NotAllowedError" ? "Cancelled." : err.message))
+    .catch((err) => showError(err.name === "NotAllowedError" ? "Canceled." : err.message))
     .finally(() => { btn.disabled = false; });
 });
 

@@ -6,8 +6,9 @@
 //	PASSCARD_CONTENT    content directory (default /content)
 //	PASSCARD_DATA       data directory for the database (default /data)
 //	PASSCARD_LISTEN     listen address (default :8080)
+//	PASSCARD_PROXY_SECRET  shared with the reverse proxy (X-Passcard-Proxy), see READMORE.md
 //
-// See README.md for mail, push and GeoIP settings.
+// See READMORE.md for mail, push and GeoIP settings.
 //
 // "passcard healthcheck" asks the running server for /healthz and exits 0 or 1,
 // so the container image needs no shell tools. "passcard check" validates the
@@ -23,6 +24,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -52,6 +56,9 @@ func main() {
 }
 
 func run(log *slog.Logger) error {
+	if limit := memoryLimit(); limit > 0 {
+		log.Info("memory limit", "bytes", limit)
+	}
 	cfg, err := config.FromEnv()
 	if err != nil {
 		return err
@@ -161,4 +168,25 @@ func env(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// memoryLimit keeps the garbage collector inside the container's memory limit,
+// so a burst makes it collect harder instead of getting the process killed.
+// GOMEMLIMIT, if set, wins; otherwise 80% of the cgroup's memory.max is used.
+// It returns the limit it set, or 0.
+func memoryLimit() int64 {
+	if os.Getenv("GOMEMLIMIT") != "" {
+		return 0
+	}
+	b, err := os.ReadFile("/sys/fs/cgroup/memory.max") // cgroup v2
+	if err != nil {
+		return 0
+	}
+	max, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64) // "max" means none
+	if err != nil || max <= 0 {
+		return 0
+	}
+	limit := max / 10 * 8
+	debug.SetMemoryLimit(limit)
+	return limit
 }

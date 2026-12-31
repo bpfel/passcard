@@ -70,7 +70,7 @@ func (s *Server) agreement(w http.ResponseWriter, r *http.Request, lang string) 
 		// Whoever agreed to an earlier wording, on a page left open, reads the new one first.
 		if r.PostFormValue("version") == version {
 			return &store.Agreement{Version: version, Lang: lang, Wording: t.Plain(lang), UserAgent: r.UserAgent(),
-				Place: s.geo.Place(clientIP(r)), KeepUntil: s.store.Now().AddDate(t.KeepYears, 0, 0)}
+				Place: s.geo.Place(s.clientIP(r)), KeepUntil: s.store.Now().AddDate(t.KeepYears, 0, 0)}
 		}
 	}
 	h := s.device(r)

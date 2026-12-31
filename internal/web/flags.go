@@ -13,7 +13,7 @@ var flagArt = map[string]string{
 	"it": `<path fill="#fff" d="M0 0h20v14H0z"/><path fill="#009246" d="M0 0h6.67v14H0z"/><path fill="#ce2b37" d="M13.33 0H20v14h-6.67z"/>`,
 }
 
-// flag renders the flag for a language, labelled with the language's name.
+// flag renders the flag for a language, labeled with the language's name.
 func flag(code, name string) template.HTML {
 	n := template.HTMLEscapeString(name)
 	return template.HTML(`<svg class="flag" viewBox="0 0 20 14" width="20" height="14" role="img" aria-label="` + n + `"><title>` + n + `</title>` + flagArt[code] + `</svg>`)

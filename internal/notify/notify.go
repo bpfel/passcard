@@ -141,13 +141,24 @@ func (n *Notifier) PasskeyAdded(ctx context.Context, where string) {
 }
 
 // RecoveryUsed is the last notification before recovery signs every device out.
+// It also goes by email, which still reaches the Owner after the devices are
+// forgotten.
 func (n *Notifier) RecoveryUsed(ctx context.Context, where string) {
 	n.Push(ctx, Payload{Title: "Recovery code used", Body: where + ". Every device is signed out.", URL: "/owner/"})
+	if n.cfg.OwnerEmail == "" || !n.mail.Enabled() {
+		return
+	}
+	body := "A recovery code was used for the Owner app of " + n.cfg.BaseURL.Host + ".\n" + where +
+		".\n\nEvery device is signed out, and the earlier passkeys stop working once a new one is created.\n" +
+		"Not you? Someone has one of your printed recovery codes and can take over the Owner app. Stop the site on the server until you have dealt with it.\n"
+	if err := n.mail.Send(ctx, mail.Message{To: n.cfg.OwnerEmail, Subject: "Recovery code used", Body: body}); err != nil {
+		n.log.Error("recovery mail", "err", err)
+	}
 }
 
 // PassReturned tells the Owner an application Pass is being looked at again.
 func (n *Notifier) PassReturned(ctx context.Context, p *store.Pass) {
-	n.Push(ctx, Payload{Title: "Application reopened", Body: p.DisplayLabel() + " is looking at your card again.", URL: fmt.Sprintf("/owner/passes/%d", p.ID)})
+	n.Push(ctx, Payload{Title: "Application reopened", Body: p.DisplayLabel() + " is looking at your Card again.", URL: fmt.Sprintf("/owner/passes/%d", p.ID)})
 }
 
 // RequestVerified tells the Owner about a new Access Request.
@@ -179,12 +190,20 @@ func (n *Notifier) Remind(ctx context.Context) {
 		return
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d Access Request(s) have been waiting for more than two days:\n\n", len(reqs))
+	if len(reqs) == 1 {
+		b.WriteString("1 Access Request has been waiting for more than two days:\n\n")
+	} else {
+		fmt.Fprintf(&b, "%d Access Requests have been waiting for more than two days:\n\n", len(reqs))
+	}
 	for _, r := range reqs {
 		fmt.Fprintf(&b, "- %s%s (%s), %s\n  %s/owner/inbox/requests/%d\n", r.Name, map[bool]string{true: ", " + r.Company, false: ""}[r.Company != ""], r.Reason, r.VerifiedAt.Format("2 Jan"), n.cfg.Origin(), r.ID)
 	}
 	b.WriteString("\nUnanswered requests are deleted after 90 days.\n")
 	if err := n.mail.Send(ctx, mail.Message{To: n.cfg.OwnerEmail, Subject: "Access Requests waiting", Body: b.String()}); err != nil {
-		n.log.Error("reminder mail", "err", err)
+		n.log.Error("reminder mail", "err", err) // not marked: the next round tries again
+		return
+	}
+	if err := n.store.MarkReminded(ctx, reqs); err != nil {
+		n.log.Error("reminders", "err", err)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/bpfel/passcard/internal/store"
@@ -164,5 +165,28 @@ func TestExtraAsCV(t *testing.T) {
 	}
 	if csp := s.extraCSP("en", s.profile.Extras[0]); !strings.HasSuffix(csp, " allow-downloads") {
 		t.Errorf("the CV extra cannot offer the PDF: %s", csp)
+	}
+}
+
+// An open extra can tell that a deploy changed it.
+func TestExtraVersion(t *testing.T) {
+	s := newTestSite(t)
+	rec := get(t, s.Handler(), "/en/x/hello/version")
+	if rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), `{"version":"`) || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("version: %d %q %q", rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
+	}
+	v := func(files fstest.MapFS) string {
+		got, err := extraVersion(files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	a := fstest.MapFS{"index.html": {Data: []byte("<p>one")}, "img/a.jpg": {Data: []byte("x")}}
+	b := fstest.MapFS{"index.html": {Data: []byte("<p>two")}, "img/a.jpg": {Data: []byte("x")}}
+	c := fstest.MapFS{"index.html": {Data: []byte("<p>one")}, "img/b.jpg": {Data: []byte("x")}}
+	first, again := v(a), v(a)
+	if first != again || first == v(b) || first == v(c) {
+		t.Error("the version must follow the files' names and contents, and only them")
 	}
 }

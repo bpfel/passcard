@@ -18,7 +18,7 @@ import (
 // link opened from an email or a QR scanner still counts as signed in.
 const passCookie = "pass"
 
-// passCookieTTL bounds how long a device stays recognised; revoking or
+// passCookieTTL bounds how long a device stays recognized; revoking or
 // expiring the Pass ends Full immediately regardless.
 const passCookieTTL = 365 * 24 * time.Hour
 
@@ -43,7 +43,7 @@ func (s *Server) device(r *http.Request) *store.Holder {
 }
 
 func (s *Server) record(r *http.Request, h *store.Holder, kind, detail string) {
-	if err := s.store.Record(r.Context(), h, kind, r.URL.Path, detail, s.geo.Place(clientIP(r))); err != nil {
+	if err := s.store.Record(r.Context(), h, kind, r.URL.Path, detail, s.geo.Place(s.clientIP(r))); err != nil {
 		s.log.Error("record", "err", err)
 	}
 	// An application Pass coming back after a while is worth knowing about.
@@ -60,8 +60,8 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 	lang := s.queryLang(r, negotiate(r.Header.Get("Accept-Language"), s.profile.Languages))
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer") // never leak the token onwards
-	if !s.passRate.allow("open:" + rateKey(r)) {
-		http.Error(w, "too many requests", http.StatusTooManyRequests)
+	if !s.passRate.allow("open:" + s.rateKey(r)) {
+		http.Error(w, ui[lang]["err_rate"], http.StatusTooManyRequests)
 		return
 	}
 	// Link previews (chat apps, mail scanners that say so) see the public
@@ -103,9 +103,9 @@ func (s *Server) openPass(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/"+lang+"/", http.StatusSeeOther)
 		return
 	}
-	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(clientIP(r)), a)
+	v, err := s.store.OpenPass(r.Context(), p, r.UserAgent(), s.geo.Place(s.clientIP(r)), a)
 	if errors.Is(err, store.ErrTooMany) {
-		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		http.Error(w, ui[lang]["err_rate"], http.StatusTooManyRequests)
 		return
 	}
 	if err != nil {
@@ -129,7 +129,7 @@ func (s *Server) onPassOpened(r *http.Request, v *store.Visit) {
 // where describes the visitor's device and rough place for a notification.
 func (s *Server) where(r *http.Request) string {
 	w := describeAgent(r.UserAgent())
-	if p := s.geo.Place(clientIP(r)); p != "" {
+	if p := s.geo.Place(s.clientIP(r)); p != "" {
 		w += ", " + p
 	}
 	return w
@@ -212,7 +212,7 @@ func (s *Server) card(lang string) http.HandlerFunc {
 				s.fail(w, err)
 				return
 			}
-			s.renderFull(w, r, "card_full", lang, "", h, fullCard{full.NewCard(s.profile, lang, h.Pass.DisplayLabel()), template.HTML(qr)}) //nolint:gosec // built here from the profile
+			s.renderFull(w, r, "card_full", lang, "", h, fullCard{full.NewCard(s.profile, lang, h.Pass.Label), template.HTML(qr)}) //nolint:gosec // built here from the profile
 			return
 		}
 		s.render(w, r, http.StatusOK, "card", lang, "", public.NewCard(s.profile, lang))
@@ -253,5 +253,5 @@ func (s *Server) holdersOnly(lang string, next func(http.ResponseWriter, *http.R
 func (s *Server) renderFull(w http.ResponseWriter, r *http.Request, page, lang, suffix string, h *store.Holder, body any) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Robots-Tag", "noindex")
-	s.renderWith(w, r, http.StatusOK, page, lang, suffix, body, h.Pass.DisplayLabel())
+	s.renderWith(w, r, http.StatusOK, page, lang, suffix, body, h)
 }
